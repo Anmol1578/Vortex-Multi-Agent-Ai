@@ -90,10 +90,32 @@ function getAccent(name) {
   return ACCENT_BY_EXT[getExt(name)] || "#1E7A56";
 }
 
+const LANGUAGE_ALIASES = {
+  "c++": "cpp",
+  "c#": "csharp",
+  js: "javascript",
+  ts: "typescript",
+  py: "python",
+  sh: "bash",
+  shell: "bash",
+  zsh: "bash",
+  yml: "yaml",
+  html: "markup",
+  xml: "markup",
+  svg: "markup",
+  md: "markdown",
+  golang: "go",
+  rs: "rust",
+  rb: "ruby",
+};
+
 function getLanguage(file) {
-  if (file?.language) return file.language;
+  const raw = file?.language?.toLowerCase().trim();
+  if (raw && raw !== "text" && raw !== "plaintext" && raw !== "txt") {
+    return LANGUAGE_ALIASES[raw] || raw;
+  }
   const ext = file?.path?.split(".").pop()?.toLowerCase();
-  return LANGUAGE_BY_EXT[ext] || "markup"; // or "clike" — never "text"
+  return LANGUAGE_BY_EXT[ext] || "clike";
 }
 
 function normalizeArtifact(artifact) {

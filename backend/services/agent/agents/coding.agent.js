@@ -1,4 +1,13 @@
 import { getModel } from "../config/llmModels.js";
+import { upsertStep } from "../config/progress.js";
+
+const INTENT_LABELS = {
+  PROGRAM_GENERATION: "Standalone program",
+  CODE_GENERATION: "Web UI project",
+  CODE_EXPLANATION: "Code explanation",
+  DEBUGGING: "Debugging",
+  REVIEW: "Code review",
+};
 
 const INTENTS = [
   "CODE_GENERATION",
@@ -476,6 +485,18 @@ ${userPrompt}`,
 
     console.log(`[codingAgent] intent=${intent}`);
 
+    const reqId = state.requestId;
+    upsertStep(reqId, {
+      id: "coding-intent",
+      label: `Classified as ${INTENT_LABELS[intent] || intent}`,
+      status: "done",
+    });
+    upsertStep(reqId, {
+      id: "coding-gen",
+      label: "Writing code & structure",
+      status: "running",
+    });
+
     /* ---------------------------------------------------------------------- */
     /* Build prompt                                                            */
     /* ---------------------------------------------------------------------- */
@@ -581,6 +602,23 @@ ${userPrompt}`,
       : [];
 
     console.log(`[codingAgent] success intent=${intent} files=${files.length}`);
+
+    const fileList = files.map((f) => f.path).slice(0, 3).join(", ");
+    upsertStep(reqId, {
+      id: "coding-gen",
+      label:
+        files.length > 0
+          ? `Generated ${files.length} file${files.length === 1 ? "" : "s"} (${fileList})`
+          : "Prepared response",
+      status: "done",
+    });
+    if (artifacts.length > 0) {
+      upsertStep(reqId, {
+        id: "coding-artifact",
+        label: "Attached interactive code preview",
+        status: "done",
+      });
+    }
 
     return {
       aiResponse: parsed.message || "Code generated successfully.",

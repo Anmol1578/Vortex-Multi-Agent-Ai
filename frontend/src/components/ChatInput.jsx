@@ -421,6 +421,7 @@ function ChatInput({
           content: replyContent,
           images: data?.images,
           artifacts: data?.artifacts,
+          workflowSteps: data?.workflowSteps,
         }),
       );
     } catch (error) {

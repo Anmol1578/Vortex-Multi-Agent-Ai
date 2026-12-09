@@ -487,6 +487,51 @@ const markdownComponents = {
 
 /* --------------------------- message bubble --------------------------- */
 
+function WorkflowSummary({ steps, agentLabel }) {
+  const [open, setOpen] = useState(true);
+  if (!Array.isArray(steps) || steps.length === 0) return null;
+
+  const title = agentLabel ? `${agentLabel} workflow` : "Workflow";
+
+  return (
+    <div className="mb-1">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 transition-colors cursor-pointer"
+      >
+        <span>
+          {title} · {steps.length} steps
+        </span>
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="mt-2 border-l-2 border-zinc-200 pl-3.5 space-y-1.5 text-xs text-zinc-500">
+          {steps.map((step, i) => (
+            <div key={step.id || i} className="flex items-start gap-2">
+              <span className="font-mono text-[11px] text-[#3B8B68] shrink-0">
+                0{i + 1}
+              </span>
+              <span>{step.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MessageBubble({ message, onOpenArtifact }) {
   const [lightboxImage, setLightboxImage] = useState(null);
 
@@ -534,6 +579,10 @@ function MessageBubble({ message, onOpenArtifact }) {
           </span>
         </div>
         <div className="rounded-2xl rounded-tl-sm border border-black/[0.07] bg-[#FAFAFA] px-4 py-3.5 shadow-[0_2px_10px_rgba(20,21,26,0.03)] space-y-3">
+          <WorkflowSummary
+            steps={message.workflowSteps}
+            agentLabel={agent?.label}
+          />
           {hasFallback && (
             <span className="text-black/35 italic text-[14px]">
               (this message has no content)

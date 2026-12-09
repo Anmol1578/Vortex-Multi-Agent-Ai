@@ -2,13 +2,16 @@ import axios from "axios";
 import { graph } from "../graph/graph.js";
 import { addMessage } from "../config/memory.js";
 import { checkAgentLimit } from "../config/agentLimit.js";
-
-const progressStore = new Map();
+import {
+  setProgress,
+  getProgressData,
+  scheduleCleanup,
+} from "../config/progress.js";
 
 const NODE_ACTIVE_LABELS = {
   chat: "Generating response",
   search: "Searching the web",
-  coding: "Writing code",
+  coding: "Analyzing coding request",
   pdf: "Generating PDF document",
   ppt: "Building slide deck",
   vision: "Generating image",
@@ -16,28 +19,9 @@ const NODE_ACTIVE_LABELS = {
   imageAnalyzer: "Analyzing image",
 };
 
-function setProgress(requestId, updater) {
-  if (!requestId) return;
-  const current = progressStore.get(requestId) ?? {
-    steps: [],
-    routedAgent: null,
-    done: false,
-  };
-  progressStore.set(requestId, updater(current));
-}
-
-function scheduleCleanup(requestId) {
-  if (!requestId) return;
-  setTimeout(() => progressStore.delete(requestId), 120_000);
-}
-
 export const getProgress = (req, res) => {
   const { requestId } = req.params;
-  const data = progressStore.get(requestId);
-  if (!data) {
-    return res.status(200).json({ steps: [], routedAgent: null, done: false });
-  }
-  return res.status(200).json(data);
+  return res.status(200).json(getProgressData(requestId));
 };
 
 export const agent = async (req, res, next) => {
@@ -89,6 +73,7 @@ export const agent = async (req, res, next) => {
       agent: agentType,
       userId,
       file,
+      requestId,
     };
 
     const stream = await graph.stream(result, { streamMode: "updates" });
@@ -118,6 +103,7 @@ export const agent = async (req, res, next) => {
           const chosen = result.agent;
           const nextLabel =
             NODE_ACTIVE_LABELS[chosen] || "Running specialist";
+          const nextId = chosen === "coding" ? "coding-intent" : chosen;
           setProgress(requestId, (prev) => ({
             ...prev,
             steps: [
@@ -133,7 +119,7 @@ export const agent = async (req, res, next) => {
                     }
                   : s,
               ),
-              { id: chosen, label: nextLabel, status: "running" },
+              { id: nextId, label: nextLabel, status: "running" },
             ],
           }));
         } else if (nodeName === "search") {
@@ -223,12 +209,15 @@ export const agent = async (req, res, next) => {
       });
     }
 
+    const finalWorkflowSteps = getProgressData(requestId)?.steps ?? [];
+
     return res.status(200).json({
       success: true,
       content: response,
       agent: result?.agent,
       images,
       artifacts,
+      workflowSteps: finalWorkflowSteps,
       credits: result?.creditDeduction?.credits,
       deductedCredits: result?.creditDeduction?.deductedCredits,
     });
