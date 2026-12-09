@@ -28,6 +28,7 @@ import {
   Paperclip,
   Sparkles,
   RotateCcw,
+  Cpu,
 } from "lucide-react";
 
 const SPECIALISTS = [
@@ -425,18 +426,20 @@ function ArtifactVisualPreview({ active }) {
   );
 }
 
-function WakeModal({ visible }) {
-  const [idx, setIdx] = useState(0);
-  const steps = [
-    "Connecting to Vortex Gateway...",
-    "Waking up backend services...",
-    "Verifying Firebase session...",
-    "Opening your workspace...",
+function BackendWakeOverlay({ visible }) {
+  const [msgIndex, setMsgIndex] = useState(0);
+  const messages = [
+    "Service is starting soon...",
+    "Waking up the backend...",
+    "Contacting the server...",
+    "Almost there...",
   ];
 
   useEffect(() => {
     if (!visible) return;
-    const t = setInterval(() => setIdx((i) => (i + 1) % steps.length), 2400);
+    const t = setInterval(() => {
+      setMsgIndex((i) => (i + 1) % messages.length);
+    }, 2500);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -444,11 +447,31 @@ function WakeModal({ visible }) {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 backdrop-blur-xs px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200/75 bg-white p-7 text-center shadow-xl">
-        <Loader2 className="mx-auto mb-3 h-5 w-5 text-[#3B8B68] animate-spin" />
-        <h3 className="text-sm font-semibold text-slate-700">Signing you in</h3>
-        <p className="mt-1 font-mono text-xs text-slate-500">{steps[idx]}</p>
+    <div className="fixed inset-0 z-[999] flex items-center justify-center bg-[#F7F6F2]/90 backdrop-blur-md motion-safe:animate-[fadeUp_0.3s_ease-out_both]">
+      <div className="w-full max-w-sm mx-4 rounded-2xl border border-white/80 glass-panel shadow-[0_25px_65px_-15px_rgba(20,21,26,0.2)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-black/[0.06] bg-white/40 flex items-center gap-2 font-[IBM_Plex_Mono,monospace] text-xs text-black/70 font-semibold tracking-wider uppercase">
+          <span className="relative flex w-2 h-2">
+            <span className="absolute inset-0 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_1s_ease-in-out_infinite]" />
+            <span className="relative w-2 h-2 rounded-full bg-[#1E7A56]" />
+          </span>
+          BOOTING_SESSION
+        </div>
+        <div className="p-7 flex flex-col items-center gap-5">
+          <div className="relative w-16 h-16 flex items-center justify-center">
+            <div className="absolute inset-0 rounded-full border-2 border-[#1E7A56]/20" />
+            <div className="absolute inset-0 rounded-full border-2 border-t-[#1E7A56] border-r-transparent border-b-transparent border-l-transparent animate-spin" />
+            <Cpu size={22} className="text-[#1E7A56]" />
+          </div>
+          <p className="font-[IBM_Plex_Mono,monospace] text-[12px] text-black/60 text-center min-h-[16px] tracking-tight">
+            {messages[msgIndex]}
+          </p>
+          <div className="w-full h-[3px] rounded-full bg-black/[0.06] overflow-hidden">
+            <div className="h-full w-1/3 rounded-full bg-[#1E7A56] motion-safe:animate-[loaderSlide_1.4s_ease-in-out_infinite]" />
+          </div>
+          <p className="font-[IBM_Plex_Mono,monospace] text-[9.5px] text-black/35 tracking-wider uppercase text-center leading-relaxed">
+            First cold start can take up to a minute, please wait
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -511,6 +534,13 @@ export default function Login() {
     setLoading(true);
     setAuthPhase("popup");
 
+    // Fire-and-forget: ping Gateway, Auth, Chat, Agent, and Billing directly
+    // and independently as soon as the button is clicked, instead of relying
+    // on each service being woken as a side effect of the gateway proxy.
+    // mode: "no-cors" means we can't read the response (these services have
+    // no CORS headers for direct browser calls) but the request still
+    // reaches Render and still wakes the container - we only care that it
+    // was sent, not what it returns.
     const servicesToWake = [
       {
         name: "gateway",
@@ -617,7 +647,7 @@ export default function Login() {
             <button
               onClick={googleLogin}
               disabled={loading}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#3B8B68] px-4 py-2 text-sm font-medium text-white hover:bg-[#2E7D5B] transition-colors disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#47997F] border border-[#4FA68B] px-4 py-2 text-sm font-medium text-white hover:bg-[#4FA68B] transition-colors disabled:opacity-50 cursor-pointer"
             >
               <span>{loading ? "Connecting..." : "Get started"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -656,7 +686,7 @@ export default function Login() {
                   <button
                     onClick={googleLogin}
                     disabled={loading}
-                    className="inline-flex items-center gap-3 rounded-xl bg-[#3B8B68] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2E7D5B] active:scale-[0.99] transition-all disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-3 rounded-xl bg-[#47997F] border border-[#4FA68B] px-6 py-3.5 text-sm font-semibold text-white shadow-2xs hover:bg-[#4FA68B] active:scale-[0.99] transition-all disabled:opacity-60 cursor-pointer"
                   >
                     {loading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1339,7 +1369,7 @@ export default function Login() {
             <button
               onClick={googleLogin}
               disabled={loading}
-              className="mt-7 inline-flex items-center gap-3 rounded-xl bg-[#3B8B68] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2E7D5B] transition-colors disabled:opacity-60 cursor-pointer"
+              className="mt-7 inline-flex items-center gap-3 rounded-xl bg-[#47997F] border border-[#4FA68B] px-6 py-3.5 text-sm font-semibold text-white shadow-2xs hover:bg-[#4FA68B] transition-colors disabled:opacity-60 cursor-pointer"
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
                 <GoogleMark />
@@ -1381,7 +1411,7 @@ export default function Login() {
         </div>
       </footer>
 
-      <WakeModal visible={authPhase === "waking"} />
+      <BackendWakeOverlay visible={authPhase === "waking"} />
     </div>
   );
 }
