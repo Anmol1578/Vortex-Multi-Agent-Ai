@@ -18,6 +18,7 @@ import {
   setConvTitle,
 } from "../redux/conversationSlice";
 import { updateConversation } from "../features/updateConversation";
+import api from "../../utils/axios";
 
 function AttachIcon() {
   return (
@@ -142,14 +143,14 @@ const CODING_HINT_RE = /build|api|function|debug|code|endpoint/i;
 // identity is stable across renders (avoids re-triggering framer-motion's
 // animate diffing unnecessarily).
 const SEND_BTN_VARIANTS = {
-  idle: { backgroundColor: "#14151A", boxShadow: "0 0 0px rgba(30,122,86,0)" },
+  idle: { backgroundColor: "#52525B", boxShadow: "0 0 0px rgba(0,0,0,0)" },
   ready: {
-    backgroundColor: "#1E7A56",
-    boxShadow: "0 8px 20px rgba(30,122,86,0.35)",
+    backgroundColor: "#14151A",
+    boxShadow: "0 4px 12px rgba(20,21,26,0.18)",
   },
   sending: {
-    backgroundColor: "#14151A",
-    boxShadow: "0 0 0px rgba(30,122,86,0)",
+    backgroundColor: "#3F3F46",
+    boxShadow: "0 0 0px rgba(0,0,0,0)",
   },
 };
 
@@ -160,6 +161,7 @@ function ChatInput({
   setMode,
   setThinking,
   setActiveAgent,
+  setLiveSteps,
 }) {
   const dispatch = useDispatch();
   const { selectedConversation } = useSelector((state) => state.conversation);
@@ -359,20 +361,46 @@ function ChatInput({
       }),
     );
 
+    const requestId =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
     setInput("");
     const fileToSend = selectedFile;
     setSelectedFile(null);
     setIsSending(true);
     setThinking(true);
     setActiveAgent(agent);
+    setLiveSteps?.([
+      { id: "send", label: "Sending request", status: "running" },
+    ]);
 
     const formData = new FormData();
     formData.append("prompt", effectivePrompt);
     formData.append("conversationId", conversation?._id ?? "");
     formData.append("agent", mode);
+    formData.append("requestId", requestId);
     if (fileToSend) {
       formData.append("file", fileToSend);
     }
+
+    const pollTimer = setInterval(async () => {
+      try {
+        const { data: prog } = await api.get(`/api/agent/progress/${requestId}`);
+        if (Array.isArray(prog?.steps) && prog.steps.length > 0) {
+          setLiveSteps?.(prog.steps);
+        }
+        if (prog?.routedAgent && MODE_AGENT_MAP[prog.routedAgent]) {
+          setActiveAgent(MODE_AGENT_MAP[prog.routedAgent]);
+        }
+        if (prog?.done) {
+          clearInterval(pollTimer);
+        }
+      } catch {
+        // Ignore transient poll errors while request is in flight
+      }
+    }, 350);
 
     try {
       const data = await sendMessage(formData);
@@ -423,8 +451,10 @@ function ChatInput({
         }),
       );
     } finally {
+      clearInterval(pollTimer);
       setThinking(false);
       setActiveAgent(null);
+      setLiveSteps?.([]);
       setIsSending(false);
     }
   }, [
@@ -471,10 +501,10 @@ function ChatInput({
               <button
                 key={m.id}
                 onClick={() => setMode(m.id)}
-                className={`relative shrink-0 text-xs font-[IBM_Plex_Mono,monospace] font-medium rounded-md px-3.5 py-1.5 border transition-colors duration-200 ${
+                className={`relative shrink-0 text-[13px] font-medium rounded-md px-3.5 py-1.5 border transition-colors duration-200 ${
                   active
                     ? "border-transparent text-white"
-                    : "border-black/15 text-black/45 hover:text-[#1E7A56] hover:border-[#1E7A56]/40 hover:bg-[#1E7A56]/[0.05]"
+                    : "border-zinc-300/70 bg-[#FAFAFA] text-zinc-500 hover:text-zinc-900 hover:border-zinc-400/70 hover:bg-zinc-200/60"
                 }`}
               >
                 {active && (
@@ -503,7 +533,7 @@ function ChatInput({
             scale: isDragging ? 1.01 : 1,
           }}
           transition={{ duration: 0.15 }}
-          className="relative rounded-lg border bg-white shadow-[0_4px_20px_rgba(20,21,26,0.05)] px-4 py-3 focus-within:border-[#1E7A56]/50"
+          className="relative rounded-lg border bg-[#FAFAFA] shadow-[0_4px_20px_rgba(20,21,26,0.03)] px-4 py-3 focus-within:border-zinc-400/60"
         >
           <AnimatePresence>
             {isDragging && (
@@ -581,9 +611,9 @@ function ChatInput({
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            placeholder="Tell Vortex what to do…"
+            placeholder="Ask Vortex anything or attach a file…"
             rows={1}
-            className="w-full bg-transparent resize-none outline-none text-sm placeholder:text-black/30"
+            className="w-full bg-transparent resize-none outline-none text-[15px] font-normal text-zinc-900 placeholder:text-zinc-400"
             style={{ maxHeight: MAX_TEXTAREA_HEIGHT }}
           />
 

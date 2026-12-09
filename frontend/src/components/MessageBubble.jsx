@@ -533,7 +533,7 @@ function MessageBubble({ message, onOpenArtifact }) {
             {agent?.label ?? "VORTEX"}
           </span>
         </div>
-        <div className="rounded-2xl rounded-tl-sm border border-black/[0.07] bg-white px-4 py-3.5 shadow-[0_2px_10px_rgba(20,21,26,0.04)] space-y-3">
+        <div className="rounded-2xl rounded-tl-sm border border-black/[0.07] bg-[#FAFAFA] px-4 py-3.5 shadow-[0_2px_10px_rgba(20,21,26,0.03)] space-y-3">
           {hasFallback && (
             <span className="text-black/35 italic text-[14px]">
               (this message has no content)

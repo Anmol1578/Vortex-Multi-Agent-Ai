@@ -50,6 +50,7 @@ function ChatArea() {
   const [mode, setMode] = useState("auto");
   const [input, setInput] = useState("");
   const [activeAgent, setActiveAgent] = useState(null);
+  const [liveSteps, setLiveSteps] = useState([]);
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [selectedArtifactId, setSelectedArtifactId] = useState(null);
@@ -148,6 +149,7 @@ function ChatArea() {
           messages={messages}
           thinking={thinking}
           activeAgent={activeAgent}
+          liveSteps={liveSteps}
           onSuggest={(text) => setInput(text)}
           onOpenArtifact={handleOpenArtifactFromMessage}
           scrollRef={scrollRef}
@@ -160,6 +162,7 @@ function ChatArea() {
           setMode={setMode}
           setThinking={handleSetThinking}
           setActiveAgent={setActiveAgent}
+          setLiveSteps={setLiveSteps}
         />
       </div>
 

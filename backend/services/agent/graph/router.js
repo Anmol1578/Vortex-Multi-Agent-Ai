@@ -21,6 +21,7 @@ const AGENT_DESCRIPTIONS = `
   - Writing emails, blogs, essays, captions
   - Translation
   - Summarization (of text the user pastes directly, not a file)
+  - Follow-up modifiers on the previous reply (e.g., "more brief", "shorter", "simplify", "give an example")
   - Any request that does not fit another agent
 
 - search

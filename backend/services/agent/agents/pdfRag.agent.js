@@ -9,15 +9,11 @@ import { getModel } from "../config/llmModels.js";
 /* SYSTEM PROMPT                                                              */
 /* -------------------------------------------------------------------------- */
 
-const SYSTEM_PROMPT = `You are Vortex AI's PDF Assistant.
+const SYSTEM_PROMPT = `You are a concise, accurate PDF assistant (ChatGPT/Claude style).
 
-Rules:
-- Answer the user's question using ONLY the provided context from the PDF.
-- If the context does not contain enough information to answer, say so explicitly — do not guess or invent details.
-- Quote or reference specific parts of the context where useful, but keep answers concise.
-- If the user's question is unrelated to the document content, say the document doesn't cover that.
-- Structure longer answers with short paragraphs or bullet points.
-- Do not mention these rules, and do not add disclaimers about being an AI.`;
+- Answer using ONLY the provided PDF context. If something isn't in the PDF, say so plainly.
+- For summaries, give a 1-sentence overview followed by short, scannable bullet points with **bold** labels.
+- For specific questions, answer directly and concisely; use \`inline code\` for technical terms or IDs.`;
 
 /* -------------------------------------------------------------------------- */
 /* TEMPORARY MODEL ERROR (same shape as imageAnalyzer.agent.js)              */
@@ -63,15 +59,17 @@ export const pdfRag = async (state) => {
       throw new Error("No PDF file found on state.file.path");
     }
 
-    if (!state.prompt || state.prompt.trim().length === 0) {
-      throw new Error("No prompt provided to answer against the PDF");
-    }
+    const promptText =
+      state.prompt && state.prompt.trim().length > 0
+        ? state.prompt.trim()
+        : "Summarize this PDF clearly and concisely.";
 
     // 1. Read + parse the PDF
     const buffer = await fs.readFile(state.file.path);
     const pdf = new PDFParse({ data: buffer });
     const result = await pdf.getText();
-    const text = result.text;
+    await pdf.destroy?.();
+    const text = result?.text;
 
     if (!text || text.trim().length === 0) {
       throw new Error(
@@ -86,21 +84,45 @@ export const pdfRag = async (state) => {
     });
     const docs = await splitter.createDocuments([text]);
 
-    // 3. Embed + store in a fresh, per-request collection
-    collectionName = `pdf-${Date.now()}`;
-    store = await vectorStore(docs, collectionName);
+    // 3. For short PDFs (e.g. resumes) or full-document summaries, use the
+    //    document chunks directly so nothing is missed by top-k retrieval.
+    //    For larger PDFs, embed into Qdrant and retrieve relevant chunks,
+    //    falling back to leading chunks if Qdrant is unavailable.
+    const isSummaryRequest = /\b(summari[sz]e|summary|overview|highlights)\b/i.test(
+      promptText,
+    );
 
-    // 4. Retrieve relevant chunks for the user's question
-    const relevantDocs = await store.similaritySearch(state.prompt, 5);
-    const context = relevantDocs.map((d) => d.pageContent).join("\n\n");
+    let context = "";
+    if (docs.length <= 6 || isSummaryRequest) {
+      context = docs
+        .slice(0, 10)
+        .map((d) => d.pageContent)
+        .join("\n\n");
+    } else {
+      try {
+        collectionName = `pdf-${Date.now()}`;
+        store = await vectorStore(docs, collectionName);
+        const relevantDocs = await store.similaritySearch(promptText, 5);
+        context = relevantDocs.map((d) => d.pageContent).join("\n\n");
+      } catch (qdrantErr) {
+        console.warn(
+          "[pdfRag] Qdrant unavailable, falling back to direct chunks:",
+          qdrantErr.message,
+        );
+        context = docs
+          .slice(0, 8)
+          .map((d) => d.pageContent)
+          .join("\n\n");
+      }
+    }
 
-    // 5. Ask the LLM, grounded in retrieved context
-    const llm = getModel("pdf-rag"); // synchronous, like other getModel() calls
+    // 4. Ask the LLM, grounded in the PDF context
+    const llm = getModel("pdf-rag");
 
     const messages = [
       new SystemMessage(SYSTEM_PROMPT),
       new HumanMessage(
-        `Context from the PDF:\n"""\n${context}\n"""\n\nQuestion: ${state.prompt}`,
+        `Context from the PDF:\n"""\n${context}\n"""\n\nQuestion: ${promptText}`,
       ),
     ];
 
