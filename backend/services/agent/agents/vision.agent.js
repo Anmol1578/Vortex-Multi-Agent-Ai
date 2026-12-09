@@ -3,10 +3,34 @@ import axios from "axios";
 import { getFromS3 } from "../utils/getFromS3.js";
 import { uploadToS3 } from "../utils/uploadToS3.js";
 
-// Pollinations occasionally 500s under load, or rejects long/edge-case prompts.
-// Small retry with backoff, and we decode the actual error body instead of
-// logging the raw Axios error object (which is what was flooding the console).
-async function fetchImageWithRetry(url, { retries = 2, timeoutMs = 20000 } = {}) {
+function getRetryDelayMs(err, attempt) {
+  const headerVal = err.response?.headers?.["retry-after"];
+  if (headerVal && !Number.isNaN(Number(headerVal))) {
+    return Math.min((Number(headerVal) + 1) * 1000, 50000);
+  }
+
+  let bodyText = "";
+  if (err.response?.data) {
+    bodyText = Buffer.isBuffer(err.response.data)
+      ? err.response.data.toString("utf-8")
+      : JSON.stringify(err.response.data);
+  }
+
+  const match = bodyText.match(/Retry after (\d+)s/i);
+  if (match) {
+    return Math.min((Number(match[1]) + 1) * 1000, 50000);
+  }
+
+  return 1000 * (attempt + 1);
+}
+
+// Pollinations occasionally 503s under load or returns 402/429 on the free tier
+// ("1 image every 45 seconds per IP"). Respect the server's Retry-After / "Retry after Xs"
+// hint and decode the actual error body instead of flooding the console.
+async function fetchImageWithRetry(
+  url,
+  { retries = 2, timeoutMs = 45000, headers = {} } = {},
+) {
   let lastErr;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -14,6 +38,7 @@ async function fetchImageWithRetry(url, { retries = 2, timeoutMs = 20000 } = {})
       const res = await axios.get(url, {
         responseType: "arraybuffer",
         timeout: timeoutMs,
+        headers,
       });
       return Buffer.from(res.data);
     } catch (err) {
@@ -26,19 +51,22 @@ async function fetchImageWithRetry(url, { retries = 2, timeoutMs = 20000 } = {})
           : JSON.stringify(err.response.data);
       }
 
+      const status = err.response?.status;
       console.error(
         `[visionAgent] pollinations attempt ${attempt + 1}/${retries + 1} failed ` +
-          `(status ${err.response?.status ?? "n/a"}):`,
+          `(status ${status ?? "n/a"}):`,
         bodyText,
       );
 
-      // Don't bother retrying on 4xx (bad prompt, auth, etc.) — only on
-      // 5xx / timeout / network errors, where a retry might actually help.
-      const status = err.response?.status;
-      const isRetryable = !status || status >= 500;
+      // Retry on network/timeout errors, 5xx, 429, or Pollinations' 402 FREE_LIMIT
+      // (which includes a "Retry after Xs" cooldown).
+      const isFreeLimit = status === 402 && /FREE_LIMIT|Retry after \d+s/i.test(bodyText);
+      const isRetryable = !status || status >= 500 || status === 429 || isFreeLimit;
       if (!isRetryable || attempt === retries) break;
 
-      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      const delayMs = getRetryDelayMs(err, attempt);
+      console.log(`[visionAgent] waiting ${Math.round(delayMs / 1000)}s before retry...`);
+      await new Promise((r) => setTimeout(r, delayMs));
     }
   }
 
@@ -101,11 +129,20 @@ ${state.prompt}
       enhance: "true",
     });
 
-    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${params.toString()}`;
+    const apiKey = process.env.POLLINATIONS_API_KEY?.trim();
+    const imageUrl = apiKey
+      ? `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${params.toString()}`
+      : `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${params.toString()}`;
+
+    const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
 
     console.log("[visionAgent] fetching image from pollinations:", imageUrl);
 
-    const buffer = await fetchImageWithRetry(imageUrl, { retries: 2, timeoutMs: 20000 });
+    const buffer = await fetchImageWithRetry(imageUrl, {
+      retries: 2,
+      timeoutMs: 45000,
+      headers,
+    });
 
     if (!buffer || buffer.length === 0) {
       throw new Error(
