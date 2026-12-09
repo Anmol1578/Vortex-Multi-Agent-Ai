@@ -1,512 +1,178 @@
-
-
 import { signInWithPopup } from "firebase/auth";
-import React, {
-  useEffect,
-  useRef,
-  useState,
-  useMemo,
-  useCallback,
-} from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import { auth, googleProvider } from "../../utils/firebase";
 import api from "../../utils/axios";
-import Dashboard from "./Dashboard";
-import { useSelector, useDispatch } from "react-redux";
 import { setUserdata } from "../redux/userSlice";
-
 import {
-  Play,
-  Pause,
-  RefreshCw,
-  Cpu,
-  Activity,
-  ShieldCheck,
-  Terminal,
-  Zap,
   ArrowRight,
-  Sparkles,
-  Layers,
-  CheckCircle2,
-  X,
-  Sliders,
-  Database,
-  Lock,
-  ChevronRight,
-  Radio,
-  Server,
+  AlertCircle,
+  Loader2,
+  MessageSquare,
+  Globe,
   Code2,
+  FileText,
+  BookOpen,
+  Presentation,
+  Image as ImageIcon,
+  ScanEye,
+  CheckCircle2,
+  GitBranch,
+  FolderOpen,
+  Plus,
+  Copy,
+  Check,
+  ChevronDown,
+  Send,
+  Paperclip,
+  Sparkles,
+  RotateCcw,
 } from "lucide-react";
 
-/* -------------------------------------------------------------------------
-   STATIC DATA & AGENTIC CONFIGURATIONS
-------------------------------------------------------------------------- */
-const AGENT_ROSTER = [
+const SPECIALISTS = [
   {
-    id: "planner",
-    name: "PLANNER",
-    role: "ARCHITECT // DAG SYNTHESIZER",
-    task: "SUBROUTINE::DECOMPOSE_SPEC -> GENERATE 4 DETERMINISTIC DAG NODES",
-    status: "active",
-    badgeLabel: "BUS_SYNCED",
-    latency: "14ms",
-    load: 88,
-    speed: "214 TOK/S",
-    ram: "1.42 GB",
-    cmd: "planner.decompose(goal_spec)",
-    tools: ["MCP::AST_GREP", "MCP::DAG_FLOW"],
+    id: "coding",
+    name: "Coding",
+    tag: "DeepSeek + Gemini",
+    icon: Code2,
+    prompt: "Create an Express sliding-window rate limiter backed by Redis.",
+    thinking: "Detected backend code synthesis request. Routing to coding node.",
+    toolCall: "router.select({ agent: 'coding', fallback: 'gemini' })",
+    resultTitle: "rateLimiter.js",
+    resultMeta: "Interactive Code · 28 lines",
+    resultBody:
+      "Generated sliding-window middleware using Redis ZREMRANGEBYSCORE and ZCARD with clean error handling.",
+    codeSnippet: `export async function rateLimit(redis, key, limit = 30) {
+  const now = Date.now();
+  await redis.zremrangebyscore(key, 0, now - 60000);
+  const count = await redis.zcard(key);
+  if (count >= limit) return false;
+  await redis.zadd(key, now, String(now));
+  return true;
+}`,
   },
   {
-    id: "researcher",
-    name: "RESEARCHER",
-    role: "DEEP CONTEXT // VECTOR INDEXER",
-    task: "SUBROUTINE::VECTOR_QUERY -> INDEX 12 AST CONTEXT SOURCES",
-    status: "active",
-    badgeLabel: "RAG_WARMED",
-    latency: "22ms",
-    load: 74,
-    speed: "189 TOK/S",
-    ram: "1.18 GB",
-    cmd: "mcp.vector_query({ k: 12 })",
-    tools: ["MCP::VECTOR_RAG", "MCP::SYMBOL_SEARCH"],
+    id: "search",
+    name: "Web Search",
+    tag: "Groq + Tavily",
+    icon: Globe,
+    prompt: "What are the key updates in Node.js 22 LTS?",
+    thinking: "Query requires live web verification. Dispatching to search + chat.",
+    toolCall: "tavily.search('Node.js 22 LTS release notes', { maxResults: 5 })",
+    resultTitle: "Live Web Synthesis",
+    resultMeta: "5 cited sources · 310ms",
+    resultBody:
+      "Node.js 22 LTS ships with V8 12.4, native require() for synchronous ESM graphs, and an enabled WebSocket client.",
+    codeSnippet: `sources: [
+  "nodejs.org/en/blog/release/v22.0.0",
+  "v8.dev/blog/v8-release-124"
+]`,
   },
   {
-    id: "coder",
-    name: "CODER",
-    role: "SYNTHESIZER // SANDBOXED RUNTIME",
-    task: "SUBROUTINE::AST_SYNTHESIS -> COMPILE DIFF & PASS 14/14 UNIT TESTS",
-    status: "queued",
-    badgeLabel: "PIPELINED",
-    latency: "38ms",
-    load: 42,
-    speed: "95 TOK/S",
-    ram: "820 MB",
-    cmd: "sandbox.exec({ tdd: true })",
-    tools: ["MCP::SANDBOX_EXEC", "MCP::TEST_RUNNER"],
+    id: "pdfRag",
+    name: "PDF RAG",
+    tag: "Gemini + Qdrant",
+    icon: BookOpen,
+    prompt: "Summarize the SLA uptime terms from contract.pdf.",
+    thinking: "PDF attachment detected. Querying Qdrant vector collection.",
+    toolCall: "qdrant.search('contract_pdf', { topK: 6, threshold: 0.82 })",
+    resultTitle: "Grounded Document Answer",
+    resultMeta: "6 sections matched",
+    resultBody:
+      "Section 4.2 guarantees 99.95% monthly uptime with automatic service credits if downtime exceeds 21.6 minutes.",
+    codeSnippet: `matches: [
+  { page: 4, section: "4.2 SLA", relevance: "91%" },
+  { page: 5, section: "4.3 Credits", relevance: "86%" }
+]`,
   },
   {
-    id: "reviewer",
-    name: "REVIEWER",
-    role: "SENTINEL // CONTRACT GATE",
-    task: "SUBROUTINE::DIFF_AUDIT -> VALIDATE BLAST RADIUS & SECURITY CONTRACT",
-    status: "idle",
-    badgeLabel: "STANDBY",
-    latency: "0ms",
-    load: 12,
-    speed: "0 TOK/S",
-    ram: "340 MB",
-    cmd: "audit.diff_check(ast_patch)",
-    tools: ["MCP::DIFF_STREAM", "MCP::SEC_AUDIT"],
+    id: "ppt",
+    name: "Slide Deck",
+    tag: "Groq + pptxgenjs",
+    icon: Presentation,
+    prompt: "Build an 8-slide Q4 architecture review deck.",
+    thinking: "Presentation request detected. Compiling slides via pptxgenjs.",
+    toolCall: "pptAgent.buildDeck({ slides: 8, uploadS3: true })",
+    resultTitle: "q4-architecture-review.pptx",
+    resultMeta: "8 slides · Ready to download",
+    resultBody:
+      "Created an 8-slide deck covering project overview, key metrics, architecture, and Q1 roadmap.",
+    codeSnippet: `presentation: {
+  title: "Q4 Architecture Review",
+  slides: 8,
+  format: "PowerPoint (.pptx)"
+}`,
   },
   {
-    id: "sentinel",
-    name: "SENTINEL",
-    role: "ZERO TRUST // BOUNDARY AUDITOR",
-    task: "SUBROUTINE::SIGNATURE_VERIFY -> ENFORCE CRYPTOGRAPHIC PROVENANCE",
-    status: "idle",
-    badgeLabel: "ARMED",
-    latency: "0ms",
-    load: 6,
-    speed: "0 TOK/S",
-    ram: "210 MB",
-    cmd: "sec.verify_boundary(payload)",
-    tools: ["MCP::LEAK_GUARD", "MCP::BOUNDARY_POL"],
+    id: "pdf",
+    name: "PDF Export",
+    tag: "Groq + pdfkit",
+    icon: FileText,
+    prompt: "Export this incident postmortem as a formatted PDF.",
+    thinking: "Document generation requested. Rendering PDF via pdfkit.",
+    toolCall: "pdfAgent.render({ template: 'report', uploadS3: true })",
+    resultTitle: "incident-postmortem.pdf",
+    resultMeta: "2 pages · Ready to download",
+    resultBody:
+      "Formatted the timeline, root cause, and action items into a clean, downloadable PDF.",
+    codeSnippet: `document: {
+  title: "Incident Postmortem",
+  pages: 2,
+  format: "PDF (.pdf)"
+}`,
+  },
+  {
+    id: "vision",
+    name: "Vision",
+    tag: "Gemini + Flux",
+    icon: ImageIcon,
+    prompt: "Minimalist isometric diagram of a distributed message queue.",
+    thinking: "Image generation intent detected. Engineering prompt for Flux.",
+    toolCall: "visionAgent.generate({ model: 'flux', size: '1536x1536' })",
+    resultTitle: "queue-diagram.png",
+    resultMeta: "1536 × 1536 · High-res PNG",
+    resultBody:
+      "Generated a high-resolution isometric illustration ready to preview or download.",
+    codeSnippet: `image: {
+  style: "Isometric minimalist",
+  dimensions: "1536 × 1536",
+  format: "PNG"
+}`,
+  },
+  {
+    id: "imageAnalyzer",
+    name: "Image QA",
+    tag: "Gemini Multimodal",
+    icon: ScanEye,
+    prompt: "Extract the stack trace from this terminal screenshot.",
+    thinking: "Image attachment detected. Running multimodal OCR analysis.",
+    toolCall: "imageAnalyzer.inspect(imageBuffer, { mode: 'ocr' })",
+    resultTitle: "Extracted Stack Trace",
+    resultMeta: "Visual Text Extraction",
+    resultBody:
+      "Parsed the TypeError at auth.middleware.js:24 and highlighted the missing cookie header.",
+    codeSnippet: `extracted: "TypeError: Cannot read properties of undefined (reading 'token') at protect (auth.middleware.js:24)"`,
+  },
+  {
+    id: "chat",
+    name: "Chat",
+    tag: "Groq gpt-oss-120b",
+    icon: MessageSquare,
+    prompt: "Compare REST and gRPC for internal service communication.",
+    thinking: "General reasoning prompt. Routing to default chat specialist.",
+    toolCall: "chatAgent.invoke({ model: 'openai/gpt-oss-120b' })",
+    resultTitle: "Direct Response",
+    resultMeta: "Fast Reply",
+    resultBody:
+      "Compared HTTP/JSON ergonomics in REST against binary Protobuf contracts and streaming in gRPC.",
+    codeSnippet: `route: { agent: "chat", fallback: "chat", latency: "18ms" }`,
   },
 ];
 
-const NAV_LINKS = [
-  { id: "monitor", label: "AGENT_MONITOR" },
-  { id: "agents", label: "SPECIALIZED_ROLES" },
-  { id: "pipeline", label: "PIPELINE" },
-  { id: "capabilities", label: "CAPABILITIES" },
-  { id: "faq", label: "FAQ" },
-];
-
-const STATS = [
-  {
-    value: "4×",
-    label:
-      "Faster turnaround on multi-step engineering tasks, from brief to reviewable diff.",
-    tag: "THROUGHPUT",
-  },
-  {
-    value: "100%",
-    label:
-      "Of tool calls and hand-offs logged, so every decision the agents made is traceable.",
-    tag: "AUDITABILITY",
-  },
-  {
-    value: "0",
-    label: "Actions taken in production without a human checkpoint first.",
-    tag: "ZERO TRUST",
-  },
-];
-
-const USE_CASES = [
-  {
-    title: "Ship a feature",
-    text: "Describe the outcome you want. Planner breaks it into steps, Coder implements it, Reviewer checks it against spec before it reaches you.",
-    cmd: "vortex feature --name='oauth-pkce'",
-  },
-  {
-    title: "Investigate a bug",
-    text: "Researcher pulls the relevant logs and context, Coder reproduces and patches it, Reviewer confirms the fix actually holds.",
-    cmd: "vortex triage --incident='#4091'",
-  },
-  {
-    title: "Answer a hard question",
-    text: "Researcher gathers sources, Planner structures the answer — you get something worth reading, not a wall of links.",
-    cmd: "vortex query --deep-context",
-  },
-];
-
-const TESTIMONIALS = [
-  {
-    quote:
-      "We stopped babysitting pull requests and started reviewing finished, verified work.",
-    role: "STAFF ENGINEER // FINTECH PLATFORM",
-    avatar: "AR",
-  },
-  {
-    quote:
-      "The hand-off log is what sold our team — we can see exactly why a decision was made.",
-    role: "ENGINEERING MANAGER // DEVTOOLS",
-    avatar: "EM",
-  },
-  {
-    quote: "It feels like delegating to a small team, not prompting a chatbot.",
-    role: "FOUNDING ENGINEER // STARTUP",
-    avatar: "FE",
-  },
-];
-
-const FAQS = [
-  {
-    q: "What happens if an agent gets something wrong?",
-    a: "Every hand-off passes through a review checkpoint before it reaches you, and nothing touches production without explicit human approval.",
-  },
-  {
-    q: "Can I connect my own tools?",
-    a: "Yes — Vortex is Model Context Protocol (MCP) native, so it connects to your existing GitHub, Docker, database, and internal APIs without custom glue code.",
-  },
-  {
-    q: "Do I have to approve every single step?",
-    a: "You choose the checkpoints. Route routine unit tests straight through, or require sign-off wherever sensitive state or high-stakes code is modified.",
-  },
-  {
-    q: "How is context shared between agents?",
-    a: "Each agent passes structured AST context snapshots, vector embeddings, and diffs to the next over a zero-loss bus, eliminating hallucination decay.",
-  },
-  {
-    q: "What does it cost to get started?",
-    a: "Sign in with Google and try it with your own task — no credit card required.",
-  },
-];
-
-const STATUS_STYLES = {
-  active: {
-    dot: "#1E7A56",
-    label: "ACTIVE",
-    text: "text-[#1E7A56]",
-    badgeBg: "bg-[#1E7A56]/10",
-    badgeBorder: "border-[#1E7A56]/30",
-    pillBg: "bg-[#1E7A56]/[0.08]",
-    pillBorder: "border-[#1E7A56]/25",
-    pillText: "text-[#1E7A56]",
-  },
-  queued: {
-    dot: "#C48A34",
-    label: "QUEUED",
-    text: "text-[#C48A34]",
-    badgeBg: "bg-[#C48A34]/10",
-    badgeBorder: "border-[#C48A34]/30",
-    pillBg: "bg-[#C48A34]/[0.08]",
-    pillBorder: "border-[#C48A34]/25",
-    pillText: "text-[#C48A34]",
-  },
-  idle: {
-    dot: "#14151A4D",
-    label: "IDLE",
-    text: "text-black/35",
-    badgeBg: "bg-black/[0.04]",
-    badgeBorder: "border-black/10",
-    pillBg: "bg-black/[0.03]",
-    pillBorder: "border-black/[0.07]",
-    pillText: "text-black/40",
-  },
-};
-
-const FEATURES = [
-  {
-    proc: "PROC_01",
-    title: "Specialized roles",
-    text: "Each agent is scoped to one job, so outputs stay focused, test-driven, and deterministic.",
-    cmd: "spawn --role=scoped",
-  },
-  {
-    proc: "PROC_02",
-    title: "Shared context bus",
-    text: "Agents pass structured context to each other — nothing gets lost between hand-offs.",
-    cmd: "ctx.pipe(next_agent)",
-  },
-  {
-    proc: "PROC_03",
-    title: "One unified dashboard",
-    text: "Watch the whole pipeline run in real time, and step in wherever human review is required.",
-    cmd: "watch --pipeline",
-  },
-];
-
-const PIPELINE_STEPS = [
-  {
-    n: "01",
-    title: "SUBMIT_TASK",
-    text: "Describe the outcome you want in plain language or goal spec.",
-    cmd: "vortex prompt --input='build auth'",
-    detail:
-      "Natural language goal compiler extracts constraints and target acceptance criteria.",
-  },
-  {
-    n: "02",
-    title: "AGENTS_ACTIVATE",
-    text: "The core assigns work to the relevant agents in isolated sandboxes.",
-    cmd: "vortex spawn --roster=auto",
-    detail:
-      "Dynamic topology generator binds Planner, Researcher, Coder, and Reviewer.",
-  },
-  {
-    n: "03",
-    title: "PIPELINE_EXEC",
-    text: "Each agent runs its step and passes structured context forward.",
-    cmd: "ctx.pipe(next_agent)",
-    detail:
-      "Zero loss context bus transfers AST snapshots, diff chunks, and test vectors.",
-  },
-  {
-    n: "04",
-    title: "REVIEW_AND_SHIP",
-    text: "You get a merged, verified result, ready to sign off or refine.",
-    cmd: "checkpoint.signoff()",
-    detail:
-      "Human in the loop approval gate guarantees zero unreviewed production changes.",
-  },
-];
-
-const CAPABILITIES = [
-  {
-    tag: "PROTOCOL",
-    title: "MCP-native",
-    text: "Connects to your existing tools over Model Context Protocol — no custom integration layer.",
-    icon: "plug",
-  },
-  {
-    tag: "RUNTIME",
-    title: "Sandboxed execution",
-    text: "Every action runs isolated in secure micro-containers. Nothing touches production until you sign off.",
-    icon: "box",
-  },
-  {
-    tag: "CONTROL",
-    title: "Human checkpoints",
-    text: "Approval gates sit before any high-stakes or irreversible write actions.",
-    icon: "flag",
-  },
-  {
-    tag: "AUDIT",
-    title: "Full trace log",
-    text: "Every decision, tool call, and hand-off is logged, replayable, and cryptographically verified.",
-    icon: "log",
-  },
-];
-
-const LOG_FEED = [
-  "SYS_EVENT :: PLANNER › BROKE GOAL INTO 4 DETERMINISTIC DAG STEPS",
-  "SYS_EVENT :: RESEARCHER › 3 AST CONTEXT SOURCES INDEXED VIA MCP",
-  "SYS_EVENT :: CODER › 14/14 SANDBOXED UNIT TESTS PASSING [0.42S]",
-  "SYS_EVENT :: REVIEWER › DIFF QUEUED AGAINST ARCHITECTURAL CONTRACT",
-  "SYS_EVENT :: PLANNER › CONTEXT BUS HAND-OFF TO RESEARCHER COMPLETE",
-  "SYS_EVENT :: CODER › AST PATCH VERIFIED · HUMAN CHECKPOINT ARMED",
-];
-
-/* -------------------------------------------------------------------------
-   INTERACTIVE CANVAS (ELEGANT, CALM CONSTELLATION NETWORK)
-------------------------------------------------------------------------- */
-function InteractiveCanvas() {
-  const canvasRef = useRef(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    let animationFrameId;
-
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const handleResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-
-    window.addEventListener("resize", handleResize);
-
-    // Particle nodes (calm, elegant floating speeds)
-    const particleCount = Math.min(Math.floor((width * height) / 22000), 42);
-    const particles = [];
-
-    for (let i = 0; i < particleCount; i++) {
-      particles.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.28,
-        vy: (Math.random() - 0.5) * 0.28,
-        radius: Math.random() * 1.4 + 0.8,
-        color:
-          Math.random() > 0.35
-            ? "rgba(30, 122, 86, 0.4)"
-            : "rgba(196, 138, 52, 0.35)",
-        pulse: Math.random() * Math.PI,
-      });
-    }
-
-    let mouse = { x: -2000, y: -2000 };
-    const handleMouseMove = (e) => {
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-
-    const render = () => {
-      ctx.clearRect(0, 0, width, height);
-
-      // Draw connections
-      for (let i = 0; i < particles.length; i++) {
-        for (let j = i + 1; j < particles.length; j++) {
-          const dx = particles[i].x - particles[j].x;
-          const dy = particles[i].y - particles[j].y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-
-          if (dist < 140) {
-            const alpha = (1 - dist / 140) * 0.12;
-            ctx.beginPath();
-            ctx.strokeStyle = `rgba(20, 21, 26, ${alpha})`;
-            ctx.lineWidth = 0.7;
-            ctx.moveTo(particles[i].x, particles[i].y);
-            ctx.lineTo(particles[j].x, particles[j].y);
-            ctx.stroke();
-          }
-        }
-      }
-
-      // Draw and update particles
-      particles.forEach((p) => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.pulse += 0.025;
-
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
-
-        // Smooth gentle mouse interaction
-        const mdx = p.x - mouse.x;
-        const mdy = p.y - mouse.y;
-        const mdist = Math.sqrt(mdx * mdx + mdy * mdy);
-        if (mdist < 100) {
-          const force = (1 - mdist / 100) * 0.35;
-          p.x += (mdx / mdist) * force * 1.5;
-          p.y += (mdy / mdist) * force * 1.5;
-        }
-
-        const size = p.radius + Math.sin(p.pulse) * 0.4;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, Math.max(0.6, size), 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.fill();
-      });
-
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    render();
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("mousemove", handleMouseMove);
-      cancelAnimationFrame(animationFrameId);
-    };
-  }, []);
-
+function GoogleMark() {
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 opacity-70"
-    />
-  );
-}
-
-/* -------------------------------------------------------------------------
-   HELPER UTILITIES
-------------------------------------------------------------------------- */
-function hexId() {
-  return Array.from(
-    { length: 8 },
-    () => "0123456789ABCDEF"[Math.floor(Math.random() * 16)],
-  ).join("");
-}
-
-/* -------------------------------------------------------------------------
-   MICRO COMPONENTS
-------------------------------------------------------------------------- */
-function CapIcon({ name }) {
-  const common = {
-    width: 20,
-    height: 20,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "#1E7A56",
-    strokeWidth: 1.75,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-  };
-  if (name === "plug")
-    return (
-      <svg {...common}>
-        <path d="M9 3v5M15 3v5M6 8h12l-1 4a5 5 0 0 1-10 0L6 8Z" />
-        <path d="M12 17v4" />
-      </svg>
-    );
-  if (name === "box")
-    return (
-      <svg {...common}>
-        <path d="M3 8.5 12 4l9 4.5-9 4.5-9-4.5Z" />
-        <path d="M3 8.5V16l9 4.5 9-4.5V8.5" />
-        <path d="M12 13v7.5" />
-      </svg>
-    );
-  if (name === "flag")
-    return (
-      <svg {...common}>
-        <path d="M5 3v18" />
-        <path d="M5 4h11l-2.5 3.5L16 11H5" />
-      </svg>
-    );
-  return (
-    <svg {...common}>
-      <path d="M5 3h9l5 5v13H5V3Z" />
-      <path d="M14 3v5h5" />
-      <path d="M8 13h8M8 17h5" />
-    </svg>
-  );
-}
-
-function GoogleIcon({ size = 16 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 18 18" aria-hidden="true">
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 18 18" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"
@@ -527,91 +193,250 @@ function GoogleIcon({ size = 16 }) {
   );
 }
 
-function TypeLine({
-  text,
-  startDelay = 0,
-  speed = 24,
-  className = "",
-  cursor = true,
-}) {
-  const [count, setCount] = useState(0);
+const AGENT_WORKFLOWS = [
+  {
+    id: "coding",
+    name: "Coding",
+    prompt: "Create an Express sliding-window rate limiter.",
+    workflowTitle: "Coding workflow · 4 steps",
+    steps: [
+      "Identify backend code request and select Coding assistant",
+      "Design sliding-window rate limit logic and edge-case checks",
+      "Generate clean, runnable middleware file",
+      "Attach interactive code preview in the workspace",
+    ],
+    summary:
+      "Generated rateLimiter.js with clean error handling and opened it in the code preview.",
+    deliverable: "rateLimiter.js",
+    deliverableMeta: "Interactive Code · 28 lines",
+  },
+  {
+    id: "search",
+    name: "Web Search",
+    prompt: "What are the newest updates in Node.js 22 LTS?",
+    workflowTitle: "Web Search workflow · 4 steps",
+    steps: [
+      "Detect real-time information query and route to Web Search",
+      "Fetch live articles and official release notes",
+      "Cross-check key highlights across top sources",
+      "Synthesize a clear answer with relevant visuals",
+    ],
+    summary:
+      "Summarized the latest Node.js 22 LTS updates with cited references and 5 matching visuals.",
+    deliverable: "Live Web Summary",
+    deliverableMeta: "5 sources · 5 images",
+  },
+  {
+    id: "pdfRag",
+    name: "PDF Reading",
+    prompt: "Summarize the key experience in this resume PDF.",
+    workflowTitle: "PDF Reading workflow · 4 steps",
+    steps: [
+      "Detect attached PDF and extract document text",
+      "Index and locate the most relevant sections",
+      "Verify answers strictly against the uploaded file",
+      "Format a concise, scannable summary",
+    ],
+    summary:
+      "Extracted key roles, skills, and project highlights directly from the uploaded PDF.",
+    deliverable: "Document Summary",
+    deliverableMeta: "Grounded in uploaded PDF",
+  },
+  {
+    id: "ppt",
+    name: "Slide Deck",
+    prompt: "Build an 8-slide Q4 product review presentation.",
+    workflowTitle: "Slide Deck workflow · 4 steps",
+    steps: [
+      "Understand presentation topic and target slide count",
+      "Outline title, key metrics, architecture, and roadmap slides",
+      "Generate a formatted PowerPoint (.pptx) deck",
+      "Deliver a ready-to-download presentation link",
+    ],
+    summary:
+      "Created an 8-slide Q4 presentation ready to download and share.",
+    deliverable: "q4-product-review.pptx",
+    deliverableMeta: "8 slides · Ready to download",
+  },
+  {
+    id: "vision",
+    name: "Image Creation",
+    prompt: "Minimalist isometric diagram of a message queue.",
+    workflowTitle: "Image Creation workflow · 3 steps",
+    steps: [
+      "Expand the request into a detailed visual description",
+      "Render a high-resolution image matching the style",
+      "Attach the finished image to the conversation",
+    ],
+    summary:
+      "Created a 1536×1536 isometric illustration ready to preview or download.",
+    deliverable: "queue-diagram.png",
+    deliverableMeta: "1536 × 1536 · High-res PNG",
+  },
+];
 
-  useEffect(() => {
-    let interval;
-    setCount(0);
-    const timeout = setTimeout(() => {
-      let i = 0;
-      interval = setInterval(() => {
-        i += 1;
-        setCount(i);
-        if (i >= text.length) clearInterval(interval);
-      }, speed);
-    }, startDelay);
+const FAQS = [
+  {
+    q: "How does Vortex-Ai pick the right assistant for my request?",
+    a: "Just type what you need or attach a file. Vortex-Ai automatically detects whether you're writing code, searching the web, summarizing a PDF, building slides, or generating an image—no manual mode switching required.",
+  },
+  {
+    q: "Do I get free credits when I sign in?",
+    a: "Yes. Every new account starts with 100 free credits so you can test chat, live search, code previews, document Q&A, and image generation right away.",
+  },
+  {
+    q: "What file types can I upload?",
+    a: "You can upload PDF documents to ask questions or summarize their contents, and images to extract text, read screenshots, or analyze visuals.",
+  },
+  {
+    q: "Can I download the PDFs, slide decks, and images Vortex creates?",
+    a: "Yes. Any PDF report, PowerPoint presentation, or generated image is ready to preview and download directly from your conversation.",
+  },
+];
 
-    return () => {
-      clearTimeout(timeout);
-      if (interval) clearInterval(interval);
-    };
-  }, [text, startDelay, speed]);
-
-  return (
-    <span className={className}>
-      {text.slice(0, count)}
-      {cursor && (
-        <span className="inline-block w-[6px] h-[11px] bg-current ml-0.5 align-middle motion-safe:animate-[blink_0.9s_step-end_infinite]" />
-      )}
-    </span>
-  );
-}
-
-function Reveal({ children, className = "", delay = 0 }) {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.1 },
+function ArtifactVisualPreview({ active }) {
+  if (active.id === "coding") {
+    return (
+      <div className="rounded-lg border border-slate-200/75 bg-slate-50/80 p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-medium text-slate-800">Rate Limiter Status</span>
+          <span className="rounded-full bg-[#3B8B68]/10 px-2 py-0.5 text-[10px] font-semibold text-[#3B8B68]">
+            Active
+          </span>
+        </div>
+        <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+          <div className="h-full w-2/3 rounded-full bg-[#3B8B68]" />
+        </div>
+        <div className="flex justify-between text-[11px] text-slate-500">
+          <span>20 / 30 requests used</span>
+          <span>60s window</span>
+        </div>
+      </div>
     );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  }
+
+  if (active.id === "search") {
+    return (
+      <div className="space-y-2">
+        {[
+          { title: "Node.js v22.0.0 Release Notes", domain: "nodejs.org" },
+          { title: "V8 Engine 12.4 Highlights", domain: "v8.dev" },
+        ].map((src) => (
+          <div
+            key={src.domain}
+            className="flex items-center justify-between rounded-lg border border-slate-200/75 bg-slate-50/70 px-3 py-2 text-xs"
+          >
+            <span className="font-medium text-slate-800 truncate">{src.title}</span>
+            <span className="text-[11px] text-[#3B8B68] shrink-0 ml-2">{src.domain}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (active.id === "pdfRag") {
+    return (
+      <div className="space-y-2">
+        {[
+          { sec: "Page 4 · Section 4.2 SLA", score: "91% match" },
+          { sec: "Page 5 · Section 4.3 Credits", score: "86% match" },
+        ].map((m) => (
+          <div
+            key={m.sec}
+            className="flex items-center justify-between rounded-lg border border-slate-200/75 bg-slate-50/70 px-3 py-2 text-xs"
+          >
+            <span className="text-slate-800 font-medium">{m.sec}</span>
+            <span className="rounded-full bg-[#3B8B68]/10 px-2 py-0.5 text-[10px] font-semibold text-[#3B8B68]">
+              {m.score}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (active.id === "ppt") {
+    return (
+      <div className="grid grid-cols-2 gap-2">
+        {["01 Overview", "02 Key Metrics", "03 Architecture", "04 Roadmap"].map(
+          (slide) => (
+            <div
+              key={slide}
+              className="rounded-lg border border-slate-200/75 bg-slate-50/80 p-2.5 text-[11px] font-medium text-slate-700"
+            >
+              <div className="h-1.5 w-8 rounded bg-[#3B8B68]/40 mb-2" />
+              {slide}
+            </div>
+          ),
+        )}
+      </div>
+    );
+  }
+
+  if (active.id === "pdf") {
+    return (
+      <div className="rounded-lg border border-slate-200/75 bg-slate-50/70 p-3.5 space-y-2">
+        <div className="text-xs font-semibold text-slate-700">
+          Incident Postmortem — Summary
+        </div>
+        <div className="space-y-1.5">
+          <div className="h-2 w-full rounded bg-slate-200" />
+          <div className="h-2 w-5/6 rounded bg-slate-200" />
+          <div className="h-2 w-2/3 rounded bg-slate-200" />
+        </div>
+      </div>
+    );
+  }
+
+  if (active.id === "vision") {
+    return (
+      <div className="rounded-lg border border-slate-200/75 bg-gradient-to-br from-emerald-50 via-white to-slate-100 p-4 flex flex-col items-center justify-center text-center min-h-[104px]">
+        <ImageIcon className="h-6 w-6 text-[#3B8B68] mb-1.5" />
+        <span className="text-xs font-medium text-slate-800">
+          Isometric Queue Diagram
+        </span>
+        <span className="text-[11px] text-slate-500">1536 × 1536 PNG</span>
+      </div>
+    );
+  }
+
+  if (active.id === "imageAnalyzer") {
+    return (
+      <div className="rounded-lg border border-slate-200/75 bg-slate-50/70 p-3 text-xs text-slate-700 space-y-1">
+        <div className="font-semibold text-slate-700">Extracted Text</div>
+        <p className="font-mono text-[11px] text-rose-600">
+          TypeError: Cannot read properties of undefined (reading &apos;token&apos;)
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div
-      ref={ref}
-      className={`transition-all duration-700 ease-out ${
-        visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
-      } ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
+    <div className="grid grid-cols-2 gap-2 text-xs">
+      <div className="rounded-lg border border-slate-200/75 bg-slate-50/70 p-2.5">
+        <div className="font-semibold text-slate-700">REST</div>
+        <p className="mt-0.5 text-[11px] text-slate-500">Human-readable JSON</p>
+      </div>
+      <div className="rounded-lg border border-slate-200/75 bg-slate-50/70 p-2.5">
+        <div className="font-semibold text-slate-700">gRPC</div>
+        <p className="mt-0.5 text-[11px] text-slate-500">Binary Protobuf stream</p>
+      </div>
     </div>
   );
 }
 
-function BackendWakeOverlay({ visible }) {
-  const [msgIndex, setMsgIndex] = useState(0);
-  const messages = [
-    "Service is starting soon...",
-    "Waking up the backend...",
-    "Contacting the server...",
-    "Almost there...",
+function WakeModal({ visible }) {
+  const [idx, setIdx] = useState(0);
+  const steps = [
+    "Connecting to Vortex Gateway...",
+    "Waking up backend services...",
+    "Verifying Firebase session...",
+    "Opening your workspace...",
   ];
 
   useEffect(() => {
     if (!visible) return;
-    setMsgIndex(0);
-    const t = setInterval(() => {
-      setMsgIndex((i) => (i + 1) % messages.length);
-    }, 2500);
+    const t = setInterval(() => setIdx((i) => (i + 1) % steps.length), 2400);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -619,163 +444,44 @@ function BackendWakeOverlay({ visible }) {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-[999] flex items-center justify-center bg-[#F7F6F2]/90 backdrop-blur-md motion-safe:animate-[fadeUp_0.3s_ease-out_both]">
-      <div className="w-full max-w-sm mx-4 rounded-2xl border border-white/80 glass-panel shadow-[0_25px_65px_-15px_rgba(20,21,26,0.2)] overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-black/[0.06] bg-white/40 flex items-center gap-2 font-[IBM_Plex_Mono,monospace] text-xs text-black/70 font-semibold tracking-wider uppercase">
-          <span className="relative flex w-2 h-2">
-            <span className="absolute inset-0 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_1s_ease-in-out_infinite]" />
-            <span className="relative w-2 h-2 rounded-full bg-[#1E7A56]" />
-          </span>
-          BOOTING_SESSION
-        </div>
-        <div className="p-7 flex flex-col items-center gap-5">
-          <div className="relative w-16 h-16 flex items-center justify-center">
-            <div className="absolute inset-0 rounded-full border-2 border-[#1E7A56]/20" />
-            <div className="absolute inset-0 rounded-full border-2 border-t-[#1E7A56] border-r-transparent border-b-transparent border-l-transparent animate-spin" />
-            <Cpu size={22} className="text-[#1E7A56]" />
-          </div>
-          <p className="font-[IBM_Plex_Mono,monospace] text-[12px] text-black/60 text-center min-h-[16px] tracking-tight">
-            {messages[msgIndex]}
-          </p>
-          <div className="w-full h-[3px] rounded-full bg-black/[0.06] overflow-hidden">
-            <div className="h-full w-1/3 rounded-full bg-[#1E7A56] motion-safe:animate-[loaderSlide_1.4s_ease-in-out_infinite]" />
-          </div>
-          <p className="font-[IBM_Plex_Mono,monospace] text-[9.5px] text-black/35 tracking-wider uppercase text-center leading-relaxed">
-            First cold start can take up to a minute, please wait
-          </p>
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 backdrop-blur-xs px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200/75 bg-white p-7 text-center shadow-xl">
+        <Loader2 className="mx-auto mb-3 h-5 w-5 text-[#3B8B68] animate-spin" />
+        <h3 className="text-sm font-semibold text-slate-700">Signing you in</h3>
+        <p className="mt-1 font-mono text-xs text-slate-500">{steps[idx]}</p>
       </div>
     </div>
   );
 }
 
-/* -------------------------------------------------------------------------
-   MAIN COMPONENT: LOGIN
-------------------------------------------------------------------------- */
 export default function Login() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { userData } = useSelector((state) => state.user);
 
   const [loading, setLoading] = useState(false);
+  const [authPhase, setAuthPhase] = useState("idle");
   const [error, setError] = useState("");
+  const [activeId, setActiveId] = useState("coding");
+  const [workflowId, setWorkflowId] = useState("coding");
+  const [workflowExpanded, setWorkflowExpanded] = useState(true);
+  const [artifactTab, setArtifactTab] = useState("preview"); // "preview" | "code"
+  const [showThinking, setShowThinking] = useState(true);
+  const [copied, setCopied] = useState(false);
 
-  const [authPhase, setAuthPhase] = useState("idle"); // idle | popup | waking | error
-  // Live telemetry states
+  const active =
+    SPECIALISTS.find((s) => s.id === activeId) || SPECIALISTS[0];
+  const activeWorkflow =
+    AGENT_WORKFLOWS.find((w) => w.id === workflowId) || AGENT_WORKFLOWS[0];
 
-  const [agents, setAgents] = useState(AGENT_ROSTER);
-  const [clock, setClock] = useState("");
-  const [millis, setMillis] = useState("000");
-  const [ids, setIds] = useState(() => AGENT_ROSTER.map(() => hexId()));
-  const [totalTokens, setTotalTokens] = useState(48210);
-  const [selectedAgent, setSelectedAgent] = useState(null);
-  const [isSimulating, setIsSimulating] = useState(false);
-
-  // Pipeline visualizer state
-  const [pipelineActive, setPipelineActive] = useState(0);
-  const [pipelineAuto, setPipelineAuto] = useState(true);
-
-  // 3D Tilt for Agent Monitor Card
-  const monitorCardRef = useRef(null);
-  const [tiltX, setTiltX] = useState(0);
-  const [tiltY, setTiltY] = useState(0);
-
-  const handleMouseMoveTilt = (e) => {
-    if (!monitorCardRef.current) return;
-    const rect = monitorCardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const cX = rect.width / 2;
-    const cY = rect.height / 2;
-    setTiltX(((y - cY) / cY) * -4);
-    setTiltY(((x - cX) / cX) * 4);
+  const handleCopyArtifact = () => {
+    navigator.clipboard?.writeText(active.codeSnippet).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
   };
-
-  const handleMouseLeaveTilt = () => {
-    setTiltX(0);
-    setTiltY(0);
-  };
-
-  // Precision 40ms clock
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      setClock(
-        now.toLocaleTimeString("en-US", {
-          hour12: false,
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-      );
-      setMillis(String(now.getMilliseconds()).padStart(3, "0"));
-    };
-    updateTime();
-    const timer = setInterval(updateTime, 40);
-    return () => clearInterval(timer);
-  }, []);
-
-  // Live rotating identifiers and smooth telemetry updates
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setIds((prev) => {
-        const next = [...prev];
-        const i = Math.floor(Math.random() * next.length);
-        next[i] = hexId();
-        return next;
-      });
-
-      setTotalTokens((prev) => prev + Math.floor(Math.random() * 24 + 10));
-
-      setAgents((prev) =>
-        prev.map((agent) => {
-          if (agent.status === "active") {
-            const delta = (Math.random() - 0.5) * 6;
-            return {
-              ...agent,
-              load: Math.min(96, Math.max(55, Math.round(agent.load + delta))),
-            };
-          }
-          if (agent.status === "queued") {
-            const delta = (Math.random() - 0.5) * 4;
-            return {
-              ...agent,
-              load: Math.min(60, Math.max(25, Math.round(agent.load + delta))),
-            };
-          }
-          return agent;
-        }),
-      );
-    }, 1800);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  // Pipeline auto tour
-  useEffect(() => {
-    if (!pipelineAuto) return;
-    const timer = setInterval(() => {
-      setPipelineActive((prev) => (prev + 1) % PIPELINE_STEPS.length);
-    }, 4200);
-    return () => clearInterval(timer);
-  }, [pipelineAuto]);
 
   /* -------------------------------------------------------------------------
-     AUTHENTICATION LOGIC (100% UNTOUCHED)
+     AUTHENTICATION LOGIC
   ------------------------------------------------------------------------- */
-  // const handleLogin = async (token) => {
-  //   try {
-  //     const { data } = await api.post("/api/auth/login", { token });
-  //     if (data?.user) {
-  //       dispatch(setUserdata(data.user));
-  //     }
-  //     return data;
-  //   } catch (err) {
-  //     console.error("Authentication API error:", err);
-  //     throw err;
-  //   }
-  // };
-
   const loginWithRetry = async (
     token,
     { maxAttempts = 5, baseDelay = 6000 } = {},
@@ -794,65 +500,22 @@ export default function Login() {
         const status = err?.response?.status;
         const isColdStart =
           !status || status === 502 || status === 503 || status === 504;
-        if (!isColdStart) throw err;
-        if (attempt >= maxAttempts) throw err;
+        if (!isColdStart || attempt >= maxAttempts) throw err;
         await new Promise((r) => setTimeout(r, baseDelay));
       }
     }
   };
-
-  //   const googleLogin = async () => {
-  //     setError("");
-  //     setLoading(true);
-
-  //     try {
-  //       const result = await signInWithPopup(auth, googleProvider);
-  //       const token = await result.user.getIdToken();
-
-  //       const response = await handleLogin(token);
-
-  //       if (!response?.user) {
-  //         throw new Error(
-  //           "Authentication failed. User information was not returned.",
-  //         );
-  //       }
-
-  //       navigate("/dashboard");
-  //     } catch (err) {
-  //       console.error("Google authentication failed:", err);
-
-  //       if (err.code === "auth/popup-closed-by-user") {
-  //         setError("Sign-in was cancelled before completion.");
-  //       } else if (err.code === "auth/network-request-failed") {
-  //         setError(
-  //           "Network error. Please check your internet connection and try again.",
-  //         );
-  //       } else if (err.response?.status === 401) {
-  //         setError("Authentication failed. Please sign in again.");
-  //       } else {
-  //   setError(
-  //     "We couldn't reach the server. Please try again in a moment."
-  //   );
-  // }
-  //     } finally {
-  //       setLoading(false);
-  //     }
-  //   };
 
   const googleLogin = async () => {
     setError("");
     setLoading(true);
     setAuthPhase("popup");
 
-    // Fire-and-forget: ping Gateway, Auth, Chat, Agent, and Billing directly
-    // and independently as soon as the button is clicked, instead of relying
-    // on each service being woken as a side effect of the gateway proxy.
-    // mode: "no-cors" means we can't read the response (these services have
-    // no CORS headers for direct browser calls) but the request still
-    // reaches Render and still wakes the container - we only care that it
-    // was sent, not what it returns.
     const servicesToWake = [
-      { name: "gateway", url: import.meta.env.VITE_SERVER_URL || "http://localhost:8000" },
+      {
+        name: "gateway",
+        url: import.meta.env.VITE_SERVER_URL || "http://localhost:8000",
+      },
       { name: "auth", url: import.meta.env.VITE_AUTH_SERVICE_URL },
       { name: "chat", url: import.meta.env.VITE_CHAT_SERVICE_URL },
       { name: "agent", url: import.meta.env.VITE_AGENT_SERVICE_URL },
@@ -890,6 +553,13 @@ export default function Login() {
         setError(
           "Network error. Please check your internet connection and try again.",
         );
+      } else if (
+        err.code === "auth/invalid-continue-uri" ||
+        err.code === "auth/unauthorized-domain"
+      ) {
+        setError(
+          "This domain is not authorized in Firebase. Open the app at http://localhost:5173 or add this domain in Firebase Console.",
+        );
       } else if (err.response?.status === 401) {
         setError("Authentication failed. Please sign in again.");
       } else {
@@ -900,793 +570,818 @@ export default function Login() {
     }
   };
 
-  /* -------------------------------------------------------------------------
-     INTERACTIVE AGENT SIMULATION HANDLER
-  ------------------------------------------------------------------------- */
-  const handleCycleSimulation = () => {
-    setIsSimulating(true);
-
-    setAgents((prev) =>
-      prev.map((a, idx) => {
-        if (idx === 2)
-          return { ...a, status: "active", load: 94, badgeLabel: "AST_EXEC" };
-        if (idx === 3)
-          return { ...a, status: "queued", load: 48, badgeLabel: "DIFF_READY" };
-        return a;
-      }),
-    );
-
-    setTimeout(() => {
-      setAgents((prev) =>
-        prev.map((a, idx) => {
-          if (idx === 3)
-            return {
-              ...a,
-              status: "active",
-              load: 96,
-              badgeLabel: "GATE_HELD",
-            };
-          if (idx === 4)
-            return {
-              ...a,
-              status: "queued",
-              load: 55,
-              badgeLabel: "SEC_ACTIVE",
-            };
-          return a;
-        }),
-      );
-      setIsSimulating(false);
-    }, 2600);
-  };
-
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#14151A] font-[Inter,sans-serif] antialiased overflow-x-hidden relative selection:bg-[#1E7A56] selection:text-white">
-      {/* Interactive Constellation Particle Canvas */}
-      <InteractiveCanvas />
-
-      {/* Background Engineering Precision Dot Matrix */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 opacity-[0.38]"
-        style={{
-          backgroundImage:
-            "radial-gradient(rgba(20,21,26,0.09) 1px, transparent 1px)",
-          backgroundSize: "26px 26px",
-        }}
-      />
-
-      {/* Global CSS Keyframes & Glassmorphic Utilities */}
-      <style>{`
-        html { scroll-behavior: smooth; }
-        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-        @keyframes riseIn { from { opacity: 0; transform: translateY(20px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
-        @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(16px, -12px) scale(1.04); } }
-        @keyframes sheen { 0% { transform: translateX(-120%) skewX(-12deg); } 100% { transform: translateX(240%) skewX(-12deg); } }
-        @keyframes lineScan { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(1); opacity: 1; } 88% { transform: scaleX(1); opacity: 0.35; } 100% { transform: scaleX(0); opacity: 0; } }
-        @keyframes dotLive { 0%, 18% { background: #F7F6F2; border-color: rgba(20,21,26,0.15); } 25%, 85% { background: #1E7A56; border-color: #1E7A56; box-shadow: 0 0 0 4px rgba(30,122,86,0.15); } 95%, 100% { background: #F7F6F2; border-color: rgba(20,21,26,0.15); } }
-        @keyframes tickerScroll { 0% { transform: translateY(0); } 100% { transform: translateY(-50%); } }
-        
-        @keyframes loaderSlide {
-  0%   { transform: translateX(-120%); }
-  50%  { transform: translateX(150%); }
-100% { transform: translateX(420%); }}
-
-        .glass-panel {
-          background: rgba(255,255,255,0.72);
-          backdrop-filter: blur(28px);
-          -webkit-backdrop-filter: blur(28px);
-        }
-        .glass-row {
-          transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        .glass-row:hover {
-          background: rgba(255,255,255,0.85);
-          transform: translateX(2px);
-        }
-      `}</style>
-
-      {/* Sticky Header */}
-      <header className="sticky top-0 z-30 backdrop-blur-xl bg-[#F7F6F2]/85 border-b border-black/[0.08] transition-all">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="font-[Space_Grotesk,sans-serif] text-xl font-bold tracking-tight flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_2.2s_ease-in-out_infinite]" />
-              VORTEX
-              <span className="text-black/40 font-mono text-xs font-normal tracking-normal">
-                /AI
-              </span>
-            </span>
-
-            <span className="hidden sm:inline-flex items-center gap-1 font-[IBM_Plex_Mono,monospace] text-[10px] bg-[#1E7A56]/10 text-[#1E7A56] px-2 py-0.5 rounded border border-[#1E7A56]/20 font-semibold">
-              V2.4 · READY
+    <div className="min-h-screen bg-[#FAFBFB] text-slate-700 selection:bg-[#3B8B68]/15 selection:text-[#3B8B68]">
+      {/* ===================================================================
+          AGENTA-STYLE TOP NAVIGATION
+      =================================================================== */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/favicon.svg"
+              alt="Vortex-Ai logo"
+              className="h-8 w-8 rounded-lg object-contain"
+            />
+            <span className="text-base font-bold tracking-tight text-slate-700">
+              Vortex-Ai
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-8 text-xs text-black/55 font-[IBM_Plex_Mono,monospace] tracking-wider uppercase">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.id}
-                href={`#${link.id}`}
-                className="relative hover:text-black transition-colors after:content-[''] after:absolute after:left-0 after:-bottom-1 after:h-px after:w-0 after:bg-[#1E7A56] after:transition-all after:duration-300 hover:after:w-full"
-              >
-                {link.label}
-              </a>
-            ))}
+          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-500">
+            <a href="#workspace" className="hover:text-slate-700 transition-colors">
+              Workspace
+            </a>
+            <a href="#features" className="hover:text-slate-700 transition-colors">
+              Features
+            </a>
+            <a href="#workflows" className="hover:text-slate-700 transition-colors">
+              Workflows
+            </a>
+            <a href="#templates" className="hover:text-slate-700 transition-colors">
+              Agents
+            </a>
+            <a href="#faq" className="hover:text-slate-700 transition-colors">
+              FAQ
+            </a>
           </nav>
 
-          <div className="flex items-center gap-3">
-            {/* Google Sign In Header Button */}
+          <div className="flex items-center gap-2.5">
             <button
               onClick={googleLogin}
               disabled={loading}
-              className="inline-flex items-center gap-2 text-sm font-medium rounded-lg pl-2 pr-4 py-1.5 border border-black/15 bg-white hover:border-[#1E7A56] hover:shadow-[0_2px_12px_rgba(30,122,86,0.14)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="hidden sm:inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <span className="bg-[#F7F6F2] rounded p-1 shadow-xs">
-                <GoogleIcon size={14} />
-              </span>
-              <span className="font-[IBM_Plex_Mono,monospace] text-xs font-semibold uppercase">
-                {loading ? "SIGNING IN…" : "SIGN IN"}
-              </span>
+              Sign in
+            </button>
+            <button
+              onClick={googleLogin}
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#3B8B68] px-4 py-2 text-sm font-medium text-white hover:bg-[#2E7D5B] transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <span>{loading ? "Connecting..." : "Get started"}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
       </header>
 
       <main>
-        {/* =========================================================================
-            HERO & SIGNATURE 3D AGENT MONITOR SECTION
-        ========================================================================= */}
-        <section
-          id="monitor"
-          className="max-w-6xl mx-auto px-6 pt-16 md:pt-24 pb-28 grid lg:grid-cols-12 gap-12 lg:gap-8 items-center"
-        >
-          {/* Left Column: Headline & Auth CTA */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 text-[11px] font-[IBM_Plex_Mono,monospace] tracking-widest uppercase text-[#1E7A56] bg-[#1E7A56]/[0.08] border border-[#1E7A56]/20 rounded-lg px-3.5 py-1.5 motion-safe:animate-[fadeUp_0.6s_ease-out_both] font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_1.8s_ease-in-out_infinite]" />
-              SYSTEM_STATUS: OPERATIONAL · ZERO_TRUST_GATE
-            </div>
-
-            <h1 className="font-[Space_Grotesk,sans-serif] text-4xl sm:text-5xl md:text-[3.5rem] font-bold leading-[1.04] tracking-tight text-[#14151A] motion-safe:animate-[fadeUp_0.7s_ease-out_0.08s_both]">
-              Agents that execute.
-              <br />
-              <span className="text-[#1E7A56]">Not just orchestrate.</span>
-            </h1>
-
-            <p className="text-black/60 text-lg leading-relaxed max-w-lg motion-safe:animate-[fadeUp_0.7s_ease-out_0.16s_both]">
-              Planning, research, coding, and review — run by specialized agents
-              that hand off structured context to each other. You approve the
-              outcome, not the busywork.
-            </p>
-
-            {/* Primary Auth Action Button */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-4 motion-safe:animate-[fadeUp_0.7s_ease-out_0.24s_both]">
-              <button
-                onClick={googleLogin}
-                disabled={loading}
-                className="inline-flex items-center justify-center gap-3.5 bg-[#14151A] text-white font-medium text-sm rounded-xl pl-2.5 pr-7 py-3 transition-all duration-300 ease-out hover:bg-[#1E7A56] hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(30,122,86,0.28)] active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <span className="bg-white rounded-md p-1.5 shadow-sm">
-                  <GoogleIcon size={16} />
-                </span>
-                <span>
-                  {loading ? "Authenticating…" : "Continue with Google"}
-                </span>
-              </button>
-
-              <a
-                href="#pipeline"
-                className="inline-flex items-center justify-center gap-2 bg-white text-[#14151A] border border-black/15 hover:border-black/30 font-medium text-sm rounded-xl px-5 py-3 transition-all hover:bg-black/[0.02]"
-              >
-                <span>View Pipeline Flow</span>
-                <ArrowRight size={14} />
-              </a>
-            </div>
-
-            {error && (
-              <p className="text-[#D9534F] text-xs font-[IBM_Plex_Mono,monospace] bg-[#D9534F]/10 border border-[#D9534F]/25 p-3 rounded-lg flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#D9534F]" />
-                ERROR: {error}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-black/45 text-xs font-[IBM_Plex_Mono,monospace] pt-4 border-t border-black/[0.07]">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck size={13} className="text-[#1E7A56]" />
-                MULTI-AGENT PIPELINE
-              </span>
-              <span>·</span>
-              <span>99.98% UPTIME</span>
-              <span>·</span>
-              <span>ZERO CREDIT CARD REQUIRED</span>
-            </div>
-          </div>
-
-          {/* Right Column: Upgraded 3D Glassmorphic Agent Monitor */}
-          <div
-            className="lg:col-span-6 relative"
-            ref={monitorCardRef}
-            onMouseMove={handleMouseMoveTilt}
-            onMouseLeave={handleMouseLeaveTilt}
-            style={{
-              transform: `perspective(1000px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`,
-              transition: "transform 0.15s ease-out",
-            }}
-          >
-            {/* Ambient glowing radial light behind the glass */}
-            <div
-              aria-hidden="true"
-              className="absolute -inset-10 -z-10 motion-safe:animate-[drift_9s_ease-in-out_infinite] pointer-events-none"
-              style={{
-                background:
-                  "radial-gradient(circle at 30% 20%, rgba(30,122,86,0.18), transparent 55%), radial-gradient(circle at 80% 80%, rgba(196,138,52,0.14), transparent 55%)",
-                filter: "blur(42px)",
-              }}
-            />
-
-            <div className="relative rounded-2xl border border-white/80 glass-panel shadow-[0_25px_65px_-15px_rgba(20,21,26,0.14)] overflow-hidden motion-safe:animate-[riseIn_0.9s_cubic-bezier(0.16,1,0.3,1)_both]">
-              {/* Top glass edge highlight */}
-              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
-
-              {/* Monitor Card Header */}
-              <div className="relative flex items-center justify-between px-5 py-3.5 border-b border-black/[0.06] bg-white/40">
-                <div className="flex items-center gap-2 font-[IBM_Plex_Mono,monospace] text-xs text-black/70 font-semibold tracking-wider uppercase">
-                  <span className="relative flex w-2 h-2">
-                    <span className="absolute inset-0 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_2s_ease-in-out_infinite]" />
-                    <span className="relative w-2 h-2 rounded-full bg-[#1E7A56]" />
-                  </span>
-                  AGENT_CORE_MONITOR · LIVE
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span className="font-[IBM_Plex_Mono,monospace] text-xs text-black/50 tabular-nums font-medium">
-                    {clock}
-                    <span className="text-black/30">.{millis}</span>
-                  </span>
-
-                  <button
-                    onClick={handleCycleSimulation}
-                    disabled={isSimulating}
-                    title="Simulate load cycle"
-                    className="p-1.5 rounded-md border border-black/10 hover:border-[#1E7A56] hover:bg-[#1E7A56]/10 text-black/50 hover:text-[#1E7A56] transition-all disabled:opacity-40"
-                  >
-                    <RefreshCw
-                      size={12}
-                      className={isSimulating ? "animate-spin" : ""}
-                    />
-                  </button>
-                </div>
-
-                {/* Sheen sweep animation across header */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 overflow-hidden"
-                >
-                  <div className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent motion-safe:animate-[sheen_6s_ease-in-out_infinite]" />
-                </div>
+        {/* =================================================================
+            HERO SECTION (Agenta-style Centered Copy + Workspace Preview)
+        ================================================================= */}
+        <section className="bg-gradient-to-b from-slate-50/70 to-white pt-16 pb-20">
+          <div className="mx-auto max-w-6xl px-6">
+            <div className="mx-auto max-w-3xl text-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200/75 bg-white px-3.5 py-1 text-xs font-medium text-slate-500 shadow-2xs">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#3B8B68]" />
+                <span>Multi-Agent AI Workspace · 8 Specialists</span>
               </div>
 
-              {/* Agent Rows with Clean Telemetry Status Pills */}
-              <div className="divide-y divide-black/[0.05]">
-                {agents.map((agent, i) => {
-                  const s = STATUS_STYLES[agent.status] || STATUS_STYLES.idle;
-                  const isSelected = selectedAgent?.id === agent.id;
+              <h1 className="mt-6 text-4xl sm:text-5xl md:text-[56px] font-extrabold tracking-tight text-slate-700 leading-[1.08]">
+                Build and run agents in one{" "}
+                <span className="text-[#3B8B68]">collaborative workspace</span>
+              </h1>
 
-                  return (
-                    <div
-                      key={agent.name}
-                      onClick={() => {
-                        setSelectedAgent(isSelected ? null : agent);
-                      }}
-                      className={`glass-row px-5 py-3.5 flex items-center gap-3.5 cursor-pointer transition-all ${
-                        isSelected ? "bg-white/90 shadow-xs" : ""
-                      }`}
-                    >
-                      {/* Live status dot */}
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0 transition-colors"
-                        style={{ background: s.dot }}
-                      />
+              <p className="mx-auto mt-5 max-w-2xl text-base sm:text-lg text-slate-500 leading-relaxed">
+                Ask a question or drop in a file. Vortex understands what you
+                need and hands it to the right specialist—whether you&apos;re
+                writing code, researching the web, reading a PDF, building
+                slides, or creating images.
+              </p>
 
-                      {/* Agent details with High-Tech Agentic Vibe */}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2">
-                          <p className="font-[IBM_Plex_Mono,monospace] text-[13px] font-bold tracking-tight text-[#14151A]">
-                            AGENT::{agent.name}
-                          </p>
-                          <span className="font-[IBM_Plex_Mono,monospace] text-[10px] text-black/40 font-medium tracking-tight">
-                            [{agent.role}]
-                          </span>
+              {/* Primary Google Sign-In CTA */}
+              <div className="mt-8 flex flex-col items-center gap-3">
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    onClick={googleLogin}
+                    disabled={loading}
+                    className="inline-flex items-center gap-3 rounded-xl bg-[#3B8B68] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2E7D5B] active:scale-[0.99] transition-all disabled:opacity-60 cursor-pointer"
+                  >
+                    {loading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
+                        <GoogleMark />
+                      </span>
+                    )}
+                    <span>
+                      {loading
+                        ? authPhase === "waking"
+                          ? "Waking backend services..."
+                          : "Waiting for Google..."
+                        : "Continue with Google"}
+                    </span>
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                  </button>
+
+                  <a
+                    href="#templates"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200/75 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    Explore 8 agents
+                  </a>
+                </div>
+
+                {error && (
+                  <div className="mt-2 flex max-w-md items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-xs text-rose-700">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-5 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#3B8B68]" />
+                    Free starter credits
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#3B8B68]" />
+                    Instant Google sign-in
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#3B8B68]" />
+                    Code, docs &amp; visuals in one place
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* =============================================================
+                CHATGPT + CLAUDE INSPIRED WORKSPACE PREVIEW (#workspace)
+                Sidebar + Conversational Canvas + Artifacts Panel
+            ============================================================= */}
+            <div
+              id="workspace"
+              className="mt-14 overflow-hidden rounded-2xl border border-slate-200/75 bg-white shadow-[0_24px_60px_-15px_rgba(15,23,42,0.08)]"
+            >
+              <div className="grid lg:grid-cols-12 min-h-[480px]">
+                {/* Left Sidebar (ChatGPT / Claude style) */}
+                <div className="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-[#F9FAFB] p-3 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between px-1.5 pb-3">
+                      <div className="flex items-center gap-2">
+                        <img
+                          src="/favicon.svg"
+                          alt="Vortex-Ai logo"
+                          className="h-6 w-6 rounded-md object-contain"
+                        />
+                        <span className="text-xs font-semibold text-slate-700">
+                          Vortex-Ai
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveId("chat")}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200/75 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 shadow-2xs cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3" />
+                        New chat
+                      </button>
+                    </div>
+
+                    <div className="px-2 pt-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Recent Threads
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-0.5">
+                      {SPECIALISTS.map((item) => {
+                        const Icon = item.icon;
+                        const isSelected = item.id === active.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setActiveId(item.id)}
+                            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-slate-200/70 font-medium text-slate-700"
+                                : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                            }`}
+                          >
+                            <Icon
+                              className={`h-3.5 w-3.5 shrink-0 ${
+                                isSelected ? "text-[#3B8B68]" : "text-slate-400"
+                              }`}
+                            />
+                            <span className="truncate">{item.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="hidden lg:flex items-center justify-between border-t border-slate-200/75/80 pt-3 mt-3 px-2 text-[11px] text-slate-500">
+                    <span className="font-medium text-slate-700">Smart Routing</span>
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#3B8B68]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#3B8B68]" />
+                      Active
+                    </span>
+                  </div>
+                </div>
+
+                {/* Center Chat Canvas (Claude / ChatGPT style) */}
+                <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-slate-200/75/90 bg-white flex flex-col justify-between">
+                  {/* Top model selector bar */}
+                  <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                    <div className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors">
+                      <span>Vortex</span>
+                      <span className="font-normal text-slate-400">·</span>
+                      <span className="text-[#3B8B68]">{active.name}</span>
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                    </div>
+                    <span className="text-[11px] text-slate-400">
+                      Auto-selected
+                    </span>
+                  </div>
+
+                  {/* Conversation Area */}
+                  <div className="flex-1 p-5 space-y-5">
+                    {/* User Prompt (ChatGPT / Claude soft pill) */}
+                    <div className="flex justify-end">
+                      <div className="max-w-[85%] rounded-2xl bg-[#F4F4F5] px-4 py-2.5 text-[13px] text-slate-700 leading-relaxed">
+                        {active.prompt}
+                      </div>
+                    </div>
+
+                    {/* Assistant Turn */}
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#3B8B68] text-white">
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-3">
+                        {/* Claude-style collapsible thinking/routing pill */}
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setShowThinking((v) => !v)}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                          >
+                            <span>Selected {active.name} assistant</span>
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform ${
+                                showThinking ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
+                          {showThinking && (
+                            <div className="mt-2 border-l-2 border-slate-200/75 pl-3 text-xs text-slate-500">
+                              <p>{active.thinking}</p>
+                            </div>
+                          )}
                         </div>
-                        <p className="font-[IBM_Plex_Mono,monospace] text-black/50 text-[11px] truncate mt-1 tracking-tight">
-                          {agent.task}
+
+                        {/* Clean prose directly on white */}
+                        <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
+                          {active.resultBody}
                         </p>
 
-                        {/* Clean Throughput Progress Bar */}
-                        <div className="mt-2 flex items-center gap-2.5">
-                          <div className="h-[3px] w-full max-w-[140px] rounded-full bg-black/[0.06] overflow-hidden">
-                            <div
-                              className="h-full rounded-full transition-all duration-500 ease-out"
-                              style={{
-                                width: `${agent.load}%`,
-                                background: s.dot,
-                              }}
-                            />
+                        {/* Claude-style Inline Artifact Pill */}
+                        <button
+                          type="button"
+                          onClick={() => setArtifactTab("preview")}
+                          className="w-full flex items-center justify-between rounded-xl border border-slate-200/75 bg-slate-50/70 px-3.5 py-2.5 text-left hover:bg-slate-100/70 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/75 bg-white text-[#3B8B68]">
+                              <FolderOpen className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-slate-700 truncate">
+                                {active.resultTitle}
+                              </div>
+                              <div className="text-[11px] text-slate-500 truncate">
+                                {active.resultMeta}
+                              </div>
+                            </div>
                           </div>
-                          <span className="font-[IBM_Plex_Mono,monospace] text-[9.5px] text-black/35 font-medium">
-                            LOAD::{agent.load}%
+                          <span className="text-xs font-medium text-[#3B8B68] shrink-0">
+                            View
+                          </span>
+                        </button>
+
+                        {/* Subtle ChatGPT/Claude action row */}
+                        <div className="flex items-center gap-3 pt-0.5 text-slate-400">
+                          <button
+                            type="button"
+                            onClick={handleCopyArtifact}
+                            className="hover:text-slate-700 transition-colors cursor-pointer"
+                            title="Copy"
+                          >
+                            {copied ? (
+                              <Check className="h-3.5 w-3.5 text-[#3B8B68]" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const idx = SPECIALISTS.findIndex(
+                                (s) => s.id === active.id,
+                              );
+                              setActiveId(
+                                SPECIALISTS[(idx + 1) % SPECIALISTS.length].id,
+                              );
+                            }}
+                            className="hover:text-slate-700 transition-colors cursor-pointer"
+                            title="Switch example"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ChatGPT / Claude Composer Bar */}
+                  <div className="p-4 pt-2">
+                    <div
+                      onClick={googleLogin}
+                      className="rounded-2xl border border-slate-200/75 bg-white px-3.5 py-2.5 shadow-2xs hover:border-slate-300 transition-colors cursor-pointer"
+                    >
+                      <div className="text-xs text-slate-400 pb-2">
+                        Message Vortex or attach a PDF / image...
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">
+                            <Paperclip className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                            Auto · {active.name}
+                          </span>
+                        </div>
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#3B8B68] text-white">
+                          <Send className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Artifact / Canvas Pane (Claude Artifacts style) */}
+                <div className="lg:col-span-4 bg-[#FAFAFA] flex flex-col justify-between">
+                  {/* Artifact Header with Preview/Code Toggle */}
+                  <div className="flex items-center justify-between border-b border-slate-200/75/90 bg-white px-4 py-2.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-semibold text-slate-700 truncate">
+                        {active.resultTitle}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="inline-flex rounded-lg border border-slate-200/75 bg-slate-50 p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setArtifactTab("preview")}
+                          className={`rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                            artifactTab === "preview"
+                              ? "bg-[#FAFBFB] text-slate-700 shadow-2xs"
+                              : "text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setArtifactTab("code")}
+                          className={`rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                            artifactTab === "code"
+                              ? "bg-[#FAFBFB] text-slate-700 shadow-2xs"
+                              : "text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          Code
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleCopyArtifact}
+                        className="rounded-md border border-slate-200/75 bg-white p-1.5 text-slate-500 hover:text-slate-700 cursor-pointer"
+                        title="Copy artifact"
+                      >
+                        {copied ? (
+                          <Check className="h-3.5 w-3.5 text-[#3B8B68]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Artifact Body (No clipped horizontal scrollbars!) */}
+                  <div className="flex-1 p-4">
+                    {artifactTab === "code" ? (
+                      <pre className="rounded-xl border border-slate-200/75 bg-white p-4 font-mono text-[11px] leading-relaxed text-slate-800 whitespace-pre-wrap break-words">
+                        {active.codeSnippet}
+                      </pre>
+                    ) : (
+                      <div className="rounded-xl border border-slate-200/75 bg-white p-4 space-y-3 h-full flex flex-col justify-between">
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="rounded-full bg-[#3B8B68]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#3B8B68]">
+                              {active.name.toUpperCase()} OUTPUT
+                            </span>
+                            <span className="font-mono text-[11px] text-slate-400">
+                              {active.resultMeta}
+                            </span>
+                          </div>
+
+                          <h4 className="text-sm font-semibold text-slate-700">
+                            {active.resultTitle}
+                          </h4>
+
+                          <p className="text-xs text-slate-500 leading-relaxed">
+                            {active.resultBody}
+                          </p>
+
+                          <ArtifactVisualPreview active={active} />
+                        </div>
+
+                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                          <span>{active.name} Workspace</span>
+                          <span className="text-[#3B8B68] font-medium">
+                            Ready
                           </span>
                         </div>
                       </div>
-
-                      {/* Clean DAG Status Pill */}
-                      <div className="hidden sm:flex items-center gap-1.5 shrink-0">
-                        <span
-                          className={`px-2 py-1 rounded-md border font-[IBM_Plex_Mono,monospace] text-[10px] font-semibold tracking-wider ${s.pillBg} ${s.pillBorder} ${s.pillText}`}
-                        >
-                          {agent.badgeLabel}
-                        </span>
-                      </div>
-
-                      {/* Right Telemetry Column */}
-                      <div className="text-right shrink-0">
-                        <span className="font-[IBM_Plex_Mono,monospace] text-[11px] text-black/40 tabular-nums font-semibold block">
-                          0x{ids[i]}
-                        </span>
-                        <span className="font-[IBM_Plex_Mono,monospace] text-[10px] text-[#1E7A56] font-bold block">
-                          {agent.speed}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Selected Agent Quick Telemetry Drawer */}
-              {selectedAgent && (
-                <div className="p-4 bg-white/95 border-t border-black/[0.08] font-[IBM_Plex_Mono,monospace] text-xs space-y-2.5 transition-all">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#1E7A56] font-bold tracking-wider">
-                      AGENT_INSPECTOR :: {selectedAgent.name}
-                    </span>
-                    <button
-                      onClick={() => setSelectedAgent(null)}
-                      className="text-black/40 hover:text-black"
-                    >
-                      <X size={13} />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-[11px]">
-                    <div className="p-2 rounded bg-black/[0.03] border border-black/[0.05]">
-                      <span className="text-black/40 block text-[9.5px] uppercase font-semibold">
-                        CONTEXT RAM
-                      </span>
-                      <span className="font-bold text-black/80">
-                        {selectedAgent.ram}
-                      </span>
-                    </div>
-                    <div className="p-2 rounded bg-black/[0.03] border border-black/[0.05]">
-                      <span className="text-black/40 block text-[9.5px] uppercase font-semibold">
-                        THROUGHPUT
-                      </span>
-                      <span className="font-bold text-[#1E7A56]">
-                        {selectedAgent.speed}
-                      </span>
-                    </div>
-                    <div className="p-2 rounded bg-black/[0.03] border border-black/[0.05]">
-                      <span className="text-black/40 block text-[9.5px] uppercase font-semibold">
-                        SECURITY
-                      </span>
-                      <span className="font-bold text-[#1E7A56]">
-                        SANDBOXED
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-black/70 bg-[#1E7A56]/[0.06] p-2 rounded border border-[#1E7A56]/15 flex items-center gap-1.5">
-                    <Terminal size={11} className="text-[#1E7A56]" />
-                    <span className="truncate uppercase font-medium">
-                      {selectedAgent.cmd}
-                    </span>
+                    )}
                   </div>
                 </div>
-              )}
+              </div>
+            </div>
+          </div>
+        </section>
 
-              {/* Live Ticker Scrolling Log Feed */}
-              <div className="relative h-[50px] overflow-hidden border-t border-black/[0.06] bg-[#14151A]/[0.025] font-[IBM_Plex_Mono,monospace] text-[10.5px] text-black/55 leading-[25px]">
-                <div className="absolute inset-x-0 top-0 motion-safe:animate-[tickerScroll_11s_linear_infinite]">
-                  {LOG_FEED.concat(LOG_FEED).map((line, i) => (
+        {/* =================================================================
+            ALTERNATING FEATURE BLOCKS (#features — Agenta.ai style)
+        ================================================================= */}
+        <section id="features" className="border-t border-slate-200/75/80 py-20">
+          <div className="mx-auto max-w-6xl px-6 space-y-20">
+            {/* Block 1 */}
+            <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
+              <div className="lg:col-span-5">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#3B8B68]">
+                  <GitBranch className="h-4 w-4" />
+                  <span>SMART ROUTING</span>
+                </div>
+                <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-700">
+                  One conversation. Every capability.
+                </h2>
+                <p className="mt-3 text-base text-slate-500 leading-relaxed">
+                  No mode switching or tool juggling. Ask in plain language or
+                  attach a file, and Vortex automatically picks the best
+                  specialist for the task.
+                </p>
+              </div>
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200/75 bg-slate-50 p-6">
+                <div className="rounded-xl border border-slate-200/75 bg-white p-5 space-y-3">
+                  <div className="text-xs font-medium text-slate-400">
+                    Automatic Assistant Handoff
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+                    <span>&ldquo;Summarize the key clauses in this PDF&rdquo;</span>
+                    <span className="font-semibold text-[#3B8B68]">PDF Reader</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+                    <span>&ldquo;Create a 6-slide launch presentation&rdquo;</span>
+                    <span className="font-semibold text-[#3B8B68]">Slide Builder</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+                    <span>&ldquo;Build a responsive pricing page&rdquo;</span>
+                    <span className="font-semibold text-[#3B8B68]">Code Studio</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Block 2 */}
+            <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
+              <div className="lg:col-span-7 order-2 lg:order-1 rounded-2xl border border-slate-200/75 bg-slate-50 p-6">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {[
+                    { title: "Interactive Code", desc: "Preview working React and web components right next to your chat." },
+                    { title: "Document Q&A", desc: "Upload PDFs and get clear, grounded answers in seconds." },
+                    { title: "Reports & Slide Decks", desc: "Turn rough notes into polished PDFs and PowerPoint decks." },
+                    { title: "Image Creation & Reading", desc: "Generate custom visuals or extract text from screenshots." },
+                  ].map((item) => (
                     <div
-                      key={i}
-                      className="px-5 truncate flex items-center gap-2"
+                      key={item.title}
+                      className="rounded-xl border border-slate-200/75 bg-white p-4"
                     >
-                      <span className="text-[#1E7A56] font-bold">›</span>
-                      <span className="tracking-tight">{line}</span>
+                      <div className="text-sm font-semibold text-slate-700">
+                        {item.title}
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">{item.desc}</p>
                     </div>
                   ))}
                 </div>
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-3 bg-gradient-to-b from-white/70 to-transparent" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-white/70 to-transparent" />
               </div>
-
-              {/* Monitor Card Footer */}
-              <div className="relative px-5 py-2.5 border-t border-black/[0.06] bg-white/40 font-[IBM_Plex_Mono,monospace] text-[11px] text-black/45 flex items-center justify-between uppercase tracking-wider">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56]" />
-                  TOTAL_TOKENS: {totalTokens.toLocaleString()}
-                </span>
-                <span className="font-semibold text-black/40">
-                  CORE.VORTEX.AI
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* =========================================================================
-            AGENTS / FEATURES SECTION
-        ========================================================================= */}
-        <section
-          id="agents"
-          className="max-w-6xl mx-auto px-6 py-20 border-t border-black/[0.07]"
-        >
-          <Reveal>
-            <h2 className="font-[Space_Grotesk,sans-serif] text-3xl md:text-4xl font-bold tracking-tight mb-3">
-              Every agent has a job.
-            </h2>
-            <p className="text-black/55 max-w-xl mb-6 text-lg">
-              Define the roster once. Vortex routes tasks to the right agent and
-              hands off context automatically between them.
-            </p>
-
-            <div className="inline-flex items-center gap-2 font-[IBM_Plex_Mono,monospace] text-xs text-black/50 bg-black/[0.03] border border-black/[0.08] rounded-md px-3 py-1.5 mb-10">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_1.6s_ease-in-out_infinite]" />
-              <TypeLine
-                text="vortex ps --agents=all"
-                startDelay={200}
-                className="text-black/60"
-              />
-            </div>
-          </Reveal>
-
-          <div className="grid md:grid-cols-3 gap-px bg-black/[0.07] border border-black/[0.07] rounded-xl overflow-hidden shadow-xs">
-            {FEATURES.map((f, i) => (
-              <Reveal key={f.proc} delay={i * 100}>
-                <div className="bg-white p-7 transition-all duration-300 ease-out hover:bg-[#FBFAF7] hover:-translate-y-1 hover:shadow-[0_12px_32px_-8px_rgba(20,21,26,0.12)] hover:z-10 relative h-full">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-[IBM_Plex_Mono,monospace] text-xs font-semibold text-[#1E7A56]">
-                      {f.proc}
-                    </span>
-                    <span className="text-black/25 text-sm" aria-hidden="true">
-                      →
-                    </span>
-                  </div>
-                  <h3 className="font-[Space_Grotesk,sans-serif] font-semibold text-lg mb-2 text-[#14151A]">
-                    {f.title}
-                  </h3>
-                  <p className="text-black/50 text-sm leading-relaxed mb-4">
-                    {f.text}
-                  </p>
-                  <div className="pt-3 border-t border-black/[0.06] font-[IBM_Plex_Mono,monospace] text-[11px] text-black/40">
-                    <TypeLine text={`$ ${f.cmd}`} startDelay={400 + i * 300} />
-                  </div>
+              <div className="lg:col-span-5 order-1 lg:order-2">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#3B8B68]">
+                  <FolderOpen className="h-4 w-4" />
+                  <span>BUILT-IN DELIVERABLES</span>
                 </div>
-              </Reveal>
-            ))}
+                <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-700">
+                  Finished work, ready to use
+                </h2>
+                <p className="mt-3 text-base text-slate-500 leading-relaxed">
+                  Go beyond plain text replies. Preview interactive code
+                  side-by-side, ask questions about your documents, and download
+                  ready-to-share reports, presentations, and images.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* =========================================================================
-            PIPELINE VISUALIZER
-        ========================================================================= */}
+        {/* =================================================================
+            PER-AGENT WORKFLOWS (#workflows)
+        ================================================================= */}
         <section
-          id="pipeline"
-          className="border-t border-black/[0.07] bg-white/60 backdrop-blur-sm py-24"
+          id="workflows"
+          className="border-t border-slate-200/80 bg-[#FAFBFB] py-20"
         >
-          <div className="max-w-6xl mx-auto px-6">
-            <Reveal>
-              <h2 className="font-[Space_Grotesk,sans-serif] text-3xl md:text-4xl font-bold tracking-tight mb-3">
-                How a task moves through the pipeline
-              </h2>
-              <p className="text-black/55 max-w-lg text-lg mb-4">
-                Watch seamless context transfer and zero-overhead checkpoint
-                validation.
-              </p>
-              <div className="inline-flex items-center gap-2 font-[IBM_Plex_Mono,monospace] text-xs text-black/50 bg-black/[0.03] border border-black/[0.08] rounded-md px-3 py-1.5 mb-14">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_1.6s_ease-in-out_infinite]" />
-                <TypeLine
-                  text="vortex trace --pipeline --follow"
-                  startDelay={200}
-                  className="text-black/60"
-                />
-              </div>
-            </Reveal>
+          <div className="mx-auto max-w-6xl px-6">
+            <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
+              {/* Left: Explanation + Agent Workflow Selector */}
+              <div className="lg:col-span-5 space-y-6">
+                <div>
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#3B8B68]">
+                    <GitBranch className="h-4 w-4" />
+                    <span>TAILORED WORKFLOWS</span>
+                  </div>
+                  <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-700">
+                    Every assistant runs its own workflow
+                  </h2>
+                  <p className="mt-3 text-base text-slate-500 leading-relaxed">
+                    Instead of forcing every task through one generic path, each
+                    specialist follows the exact steps needed—and shows you how
+                    it got there.
+                  </p>
+                </div>
 
-            {/* Pipeline Stage Cards */}
-            <div className="relative mb-10">
-              {/* Base line */}
-              <div className="hidden md:block absolute top-[14px] left-8 right-8 h-[2px] bg-black/[0.08]" />
-              {/* Animated trace beam */}
-              <div
-                className="hidden md:block absolute top-[14px] left-8 h-[2px] bg-[#1E7A56] transition-all duration-700 ease-in-out shadow-[0_0_8px_#1E7A56]"
-                style={{
-                  width: `${(pipelineActive / (PIPELINE_STEPS.length - 1)) * 82 + 6}%`,
-                }}
-              />
-
-              <div className="grid md:grid-cols-4 gap-6 relative z-10">
-                {PIPELINE_STEPS.map((step, i) => {
-                  const isCurrent = pipelineActive === i;
-                  const isPassed = pipelineActive > i;
-
-                  return (
-                    <div
-                      key={step.n}
-                      onClick={() => {
-                        setPipelineActive(i);
-                        setPipelineAuto(false);
-                      }}
-                      className={`p-5 rounded-2xl border transition-all duration-300 cursor-pointer text-left ${
-                        isCurrent
-                          ? "bg-white border-[#1E7A56] shadow-[0_15px_35px_-8px_rgba(30,122,86,0.18)] translate-y-[-4px]"
-                          : isPassed
-                            ? "bg-white/90 border-[#1E7A56]/30 shadow-xs"
-                            : "bg-white/60 border-black/[0.07] hover:border-black/20"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <div
-                          className={`w-7 h-7 rounded-full flex items-center justify-center font-[IBM_Plex_Mono,monospace] text-xs font-bold transition-all ${
-                            isCurrent
-                              ? "bg-[#1E7A56] text-white shadow-[0_0_12px_rgba(30,122,86,0.5)]"
-                              : isPassed
-                                ? "bg-[#1E7A56]/20 text-[#1E7A56] border border-[#1E7A56]/40"
-                                : "bg-black/[0.05] text-black/40 border border-black/10"
+                <div className="space-y-2">
+                  {AGENT_WORKFLOWS.map((wf) => {
+                    const isSelected = wf.id === activeWorkflow.id;
+                    return (
+                      <button
+                        key={wf.id}
+                        type="button"
+                        onClick={() => {
+                          setWorkflowId(wf.id);
+                          setWorkflowExpanded(true);
+                        }}
+                        className={`w-full flex items-center justify-between rounded-xl border px-4 py-3 text-left text-xs transition-all cursor-pointer ${
+                          isSelected
+                            ? "border-[#3B8B68]/40 bg-white text-slate-800 shadow-2xs"
+                            : "border-slate-200/75 bg-white/60 text-slate-500 hover:bg-white hover:text-slate-700"
+                        }`}
+                      >
+                        <span className="font-semibold">{wf.name}</span>
+                        <span
+                          className={`text-[11px] ${
+                            isSelected ? "text-[#3B8B68] font-medium" : "text-slate-400"
                           }`}
                         >
-                          {isPassed ? <CheckCircle2 size={14} /> : step.n}
-                        </div>
-
-                        <span className="font-[IBM_Plex_Mono,monospace] text-[10px] text-black/35 font-semibold">
-                          STAGE_{step.n}
+                          {wf.steps.length} steps
                         </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right: Claude-style Collapsible Workflow Card */}
+              <div className="lg:col-span-7">
+                <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <span>Vortex</span>
+                      <span className="font-normal text-slate-400">·</span>
+                      <span className="text-[#3B8B68]">{activeWorkflow.name}</span>
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                    </div>
+                    <span className="text-[11px] text-slate-400">
+                      Auto-selected
+                    </span>
+                  </div>
+
+                  <div className="p-5 space-y-5">
+                    <div className="flex justify-end">
+                      <div className="max-w-[85%] rounded-2xl bg-[#F4F4F5] px-4 py-2.5 text-[13px] text-slate-700">
+                        {activeWorkflow.prompt}
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#3B8B68] text-white">
+                        <Sparkles className="h-3.5 w-3.5" />
                       </div>
 
-                      <h3 className="font-[Space_Grotesk,sans-serif] font-semibold text-base text-[#14151A] mb-1.5 flex items-center gap-1">
-                        {step.title}
-                        {isCurrent && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56] animate-ping" />
+                      <div className="flex-1 min-w-0 space-y-3">
+                        <button
+                          type="button"
+                          onClick={() => setWorkflowExpanded((v) => !v)}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                        >
+                          <span>{activeWorkflow.workflowTitle}</span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform ${
+                              workflowExpanded ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+
+                        {workflowExpanded && (
+                          <div className="border-l-2 border-slate-200 pl-3.5 space-y-2 text-xs text-slate-500">
+                            {activeWorkflow.steps.map((step, i) => (
+                              <div key={step} className="flex items-start gap-2">
+                                <span className="font-mono text-[11px] text-[#3B8B68] shrink-0">
+                                  0{i + 1}
+                                </span>
+                                <span>{step}</span>
+                              </div>
+                            ))}
+                          </div>
                         )}
-                      </h3>
 
-                      <p className="text-black/50 text-xs leading-relaxed mb-3">
-                        {step.text}
-                      </p>
+                        <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed">
+                          {activeWorkflow.summary}
+                        </p>
 
-                      <div className="pt-2.5 border-t border-black/[0.05] flex items-center gap-1.5 font-[IBM_Plex_Mono,monospace] text-[10.5px] text-[#1E7A56]">
-                        <Terminal size={11} />
-                        <span className="truncate">{step.cmd}</span>
+                        <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-[#3B8B68]">
+                              <FolderOpen className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-slate-700 truncate">
+                                {activeWorkflow.deliverable}
+                              </div>
+                              <div className="text-[11px] text-slate-400 truncate">
+                                {activeWorkflow.deliverableMeta}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="text-xs font-medium text-[#3B8B68] shrink-0">
+                            Ready
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Active Stage Callout Bar */}
-            <div className="p-5 rounded-2xl bg-white border border-[#1E7A56]/20 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-[#1E7A56]/10 text-[#1E7A56]">
-                  <Sparkles size={18} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-[IBM_Plex_Mono,monospace] text-xs font-bold text-[#1E7A56]">
-                      ACTIVE STAGE: {PIPELINE_STEPS[pipelineActive].n} —{" "}
-                      {PIPELINE_STEPS[pipelineActive].title}
-                    </span>
-                    <span className="font-[IBM_Plex_Mono,monospace] text-[10px] px-2 py-0.2 rounded bg-black/[0.04] text-black/50 font-semibold">
-                      AUTO-BUS VERIFIED
-                    </span>
                   </div>
-                  <p className="text-xs text-black/60 mt-0.5">
-                    {PIPELINE_STEPS[pipelineActive].detail}
-                  </p>
                 </div>
               </div>
-
-              <button
-                onClick={() => {
-                  setPipelineAuto(!pipelineAuto);
-                }}
-                className="text-xs font-[IBM_Plex_Mono,monospace] px-3 py-1.5 rounded-lg border border-black/10 hover:border-[#1E7A56] text-black/60 hover:text-[#1E7A56] transition-colors shrink-0 uppercase tracking-wider font-semibold"
-              >
-                {pipelineAuto ? "PAUSE TOUR" : "AUTO PLAY TOUR"}
-              </button>
             </div>
           </div>
         </section>
 
-        {/* =========================================================================
-            CAPABILITIES STRIP
-        ========================================================================= */}
+        {/* =================================================================
+            AGENT TEMPLATES / SPECIALISTS GRID (#templates)
+        ================================================================= */}
         <section
-          id="capabilities"
-          className="border-t border-black/[0.07] py-20"
+          id="templates"
+          className="border-t border-slate-200/75/80 bg-slate-50/70 py-20"
         >
-          <div className="max-w-6xl mx-auto px-6">
-            <Reveal>
-              <p className="font-[IBM_Plex_Mono,monospace] text-xs text-black/45 uppercase tracking-wider mb-8 font-semibold">
-                Built to be trusted with real production code
+          <div className="mx-auto max-w-6xl px-6">
+            <div className="max-w-2xl mb-10">
+              <h2 className="text-3xl font-bold tracking-tight text-slate-700">
+                Eight specialists working together
+              </h2>
+              <p className="mt-2 text-base text-slate-500">
+                Click any assistant below to see how it handles your request
+                inside the workspace.
               </p>
-            </Reveal>
-
-            <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-px bg-black/[0.07] border border-black/[0.07] rounded-xl overflow-hidden">
-              {CAPABILITIES.map((c, i) => (
-                <Reveal key={c.title} delay={i * 90}>
-                  <div className="bg-white p-6 h-full transition-all duration-300 ease-out hover:bg-[#FBFAF7] hover:-translate-y-1 hover:shadow-[0_12px_32px_-8px_rgba(20,21,26,0.12)] hover:z-10 relative">
-                    <div className="flex items-center justify-between mb-4">
-                      <CapIcon name={c.icon} />
-                      <span className="font-[IBM_Plex_Mono,monospace] text-[10px] text-[#1E7A56] font-bold tracking-widest">
-                        {c.tag}
-                      </span>
-                    </div>
-                    <h3 className="font-[Space_Grotesk,sans-serif] font-semibold text-[15px] mb-1.5 text-[#14151A]">
-                      {c.title}
-                    </h3>
-                    <p className="text-black/50 text-[13px] leading-relaxed">
-                      {c.text}
-                    </p>
-                  </div>
-                </Reveal>
-              ))}
             </div>
-          </div>
-        </section>
 
-        {/* =========================================================================
-            STATS SECTION
-        ========================================================================= */}
-        <section className="border-t border-black/[0.07] bg-white/60 py-20">
-          <div className="max-w-6xl mx-auto px-6 grid sm:grid-cols-3 gap-12">
-            {STATS.map((s, i) => (
-              <Reveal key={s.label} delay={i * 100}>
-                <span className="font-[IBM_Plex_Mono,monospace] text-[10px] text-[#1E7A56] font-bold tracking-wider uppercase block mb-1">
-                  {s.tag}
-                </span>
-                <p className="font-[Space_Grotesk,sans-serif] text-4xl md:text-5xl font-bold text-[#1E7A56] mb-2 tracking-tight">
-                  {s.value}
-                </p>
-                <p className="text-black/55 text-sm leading-relaxed max-w-xs">
-                  {s.label}
-                </p>
-              </Reveal>
-            ))}
-          </div>
-        </section>
-
-        {/* =========================================================================
-            USE CASES SECTION
-        ========================================================================= */}
-        <section className="max-w-6xl mx-auto px-6 py-24 border-t border-black/[0.07]">
-          <Reveal>
-            <h2 className="font-[Space_Grotesk,sans-serif] text-3xl md:text-4xl font-bold tracking-tight mb-3">
-              Built for the work that actually takes time
-            </h2>
-            <p className="text-black/55 max-w-xl mb-12 text-lg">
-              Real engineering tasks rarely fit in one prompt. Vortex breaks
-              them down the way a senior staff team would.
-            </p>
-          </Reveal>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            {USE_CASES.map((u, i) => (
-              <Reveal key={u.title} delay={i * 100}>
-                <div className="border border-black/[0.08] rounded-2xl p-7 h-full bg-white transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_15px_35px_-8px_rgba(20,21,26,0.12)] flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-[Space_Grotesk,sans-serif] font-semibold text-lg mb-2 text-[#14151A]">
-                      {u.title}
-                    </h3>
-                    <p className="text-black/55 text-sm leading-relaxed mb-6">
-                      {u.text}
-                    </p>
-                  </div>
-                  <div className="pt-3 border-t border-black/[0.06] font-[IBM_Plex_Mono,monospace] text-xs text-[#1E7A56] font-semibold">
-                    <span>$ {u.cmd}</span>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </section>
-
-        {/* =========================================================================
-            TESTIMONIALS SECTION
-        ========================================================================= */}
-        <section className="border-t border-black/[0.07] bg-white/60 py-24">
-          <div className="max-w-6xl mx-auto px-6">
-            <Reveal>
-              <h2 className="font-[Space_Grotesk,sans-serif] text-3xl md:text-4xl font-bold tracking-tight mb-12">
-                Teams already delegating real work
-              </h2>
-            </Reveal>
-
-            <div className="grid md:grid-cols-3 gap-6">
-              {TESTIMONIALS.map((t, i) => (
-                <Reveal key={t.role} delay={i * 100}>
-                  <div className="bg-white border border-black/[0.08] rounded-2xl p-7 h-full shadow-xs flex flex-col justify-between">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {SPECIALISTS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveId(item.id);
+                      document
+                        .getElementById("workspace")
+                        ?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className="rounded-xl border border-slate-200/75 bg-white p-5 text-left transition-all hover:border-[#3B8B68]/50 hover:shadow-sm cursor-pointer flex flex-col justify-between"
+                  >
                     <div>
-                      <p className="text-[#1E7A56] text-3xl leading-none mb-3 font-serif">
-                        &ldquo;
-                      </p>
-                      <p className="text-black/75 text-[15px] leading-relaxed mb-6">
-                        {t.quote}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3 pt-4 border-t border-black/[0.05]">
-                      <div className="w-7 h-7 rounded-full bg-[#1E7A56]/10 text-[#1E7A56] font-[IBM_Plex_Mono,monospace] text-xs font-bold flex items-center justify-center">
-                        {t.avatar}
+                      <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#3B8B68]/10 text-[#3B8B68]">
+                        <Icon className="h-4 w-4" />
                       </div>
-                      <p className="font-[IBM_Plex_Mono,monospace] text-xs text-black/45 tracking-tight font-medium">
-                        {t.role}
+                      <h3 className="text-sm font-semibold text-slate-700">
+                        {item.name}
+                      </h3>
+                      <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+                        {item.resultBody}
                       </p>
                     </div>
-                  </div>
-                </Reveal>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* =================================================================
+            FAQ SECTION (#faq)
+        ================================================================= */}
+        <section id="faq" className="border-t border-slate-200/80 bg-white py-20">
+          <div className="mx-auto max-w-3xl px-6">
+            <div className="text-center mb-10">
+              <h2 className="text-3xl font-bold tracking-tight text-slate-700">
+                Frequently asked questions
+              </h2>
+              <p className="mt-2 text-base text-slate-500">
+                Everything you need to know before getting started.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {FAQS.map((item) => (
+                <details
+                  key={item.q}
+                  className="group rounded-xl border border-slate-200/80 bg-[#FAFBFB] px-5 py-4 transition-colors open:bg-white"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-700">
+                    <span>{item.q}</span>
+                    <Plus className="h-4 w-4 shrink-0 text-[#3B8B68] transition-transform duration-200 group-open:rotate-45" />
+                  </summary>
+                  <p className="mt-3 text-xs sm:text-sm text-slate-500 leading-relaxed">
+                    {item.a}
+                  </p>
+                </details>
               ))}
             </div>
           </div>
         </section>
 
-        {/* =========================================================================
-            FAQ SECTION
-        ========================================================================= */}
-        <section id="faq" className="border-t border-black/[0.07] py-24">
-          <div className="max-w-3xl mx-auto px-6">
-            <Reveal>
-              <h2 className="font-[Space_Grotesk,sans-serif] text-3xl md:text-4xl font-bold tracking-tight mb-10">
-                Questions, answered
-              </h2>
-            </Reveal>
-
-            <div className="border-t border-black/[0.08]">
-              {FAQS.map((f, i) => (
-                <Reveal key={f.q} delay={i * 60}>
-                  <details className="group border-b border-black/[0.08] py-5 transition-all">
-                    <summary className="flex items-center justify-between gap-4 cursor-pointer list-none font-[Space_Grotesk,sans-serif] font-medium text-[16px] text-[#14151A] hover:text-[#1E7A56] transition-colors">
-                      {f.q}
-                      <span className="shrink-0 text-black/35 text-xl leading-none transition-transform duration-300 group-open:rotate-45">
-                        +
-                      </span>
-                    </summary>
-                    <p className="text-black/55 text-sm leading-relaxed mt-3 pr-8">
-                      {f.a}
-                    </p>
-                  </details>
-                </Reveal>
-              ))}
-            </div>
+        {/* =================================================================
+            BOTTOM CTA
+        ================================================================= */}
+        <section className="border-t border-slate-200/80 bg-slate-50/70 py-20">
+          <div className="mx-auto max-w-3xl px-6 text-center">
+            <h2 className="text-3xl font-bold tracking-tight text-slate-700">
+              Ready to try Vortex?
+            </h2>
+            <p className="mt-3 text-base text-slate-500">
+              Sign in with Google to chat, write code, research the web, and
+              create documents and visuals in one workspace.
+            </p>
+            <button
+              onClick={googleLogin}
+              disabled={loading}
+              className="mt-7 inline-flex items-center gap-3 rounded-xl bg-[#3B8B68] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2E7D5B] transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
+                <GoogleMark />
+              </span>
+              <span>{loading ? "Signing in..." : "Continue with Google"}</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </section>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-black/[0.07] py-10 bg-white/40">
-        <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-black/40 font-[IBM_Plex_Mono,monospace]">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-black/70">VORTEX AI</span>
-            <span>© {new Date().getFullYear()} Vortex Engineering Inc.</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5 text-[#1E7A56] font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_2.2s_ease-in-out_infinite]" />
-              ALL_SYSTEMS_NORMAL
-            </span>
+      <footer className="border-t border-slate-200/80 bg-[#F8FAFC]">
+        <div className="mx-auto max-w-6xl px-6 py-10">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/favicon.svg"
+                  alt="Vortex-Ai logo"
+                  className="h-6 w-6 rounded-md object-contain"
+                />
+                <span className="text-sm font-bold tracking-tight text-slate-700">
+                  Vortex-Ai
+                </span>
+              </div>
+              <p className="max-w-md text-xs leading-relaxed text-slate-500">
+                Built for calm, focused work — one prompt connects you to
+                writing, research, coding, documents, slides, and visuals.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:items-end gap-1 text-xs text-slate-500">
+              <span className="text-[11px] text-slate-400">
+                © {new Date().getFullYear()} Vortex-Ai · Thoughtful AI for everyday work
+              </span>
+            </div>
           </div>
         </div>
       </footer>
-      <BackendWakeOverlay visible={authPhase === "waking"} />
+
+      <WakeModal visible={authPhase === "waking"} />
     </div>
   );
 }

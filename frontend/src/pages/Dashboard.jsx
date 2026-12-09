@@ -19,7 +19,7 @@ function Dashboard() {
   };
 
   return (
-    <div className="flex h-screen w-full bg-[#F7F7F5] overflow-hidden">
+    <div className="flex h-screen w-full bg-[#F4F4F5] overflow-hidden">
       <Sidebar onNewSession={handleNewSession} />
       <ChatArea />
     </div>

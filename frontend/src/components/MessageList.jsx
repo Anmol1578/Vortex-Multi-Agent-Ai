@@ -43,42 +43,23 @@ function VortexBadge() {
 }
 
 const SUGGESTIONS = [
-  "Build a REST API with auth",
-  "Plan a RAG pipeline",
-  "Debug this stack trace",
+  "Summarize a PDF or document",
+  "Write & preview a React component",
+  "Research the latest tech news",
 ];
 
 function EmptyState({ onSuggest }) {
   return (
     <div className="h-full flex flex-col items-center justify-center px-6 text-center relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-16 w-[380px] h-[380px] opacity-60 motion-safe:animate-[drift_12s_ease-in-out_infinite]"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(30,122,86,0.12), transparent 60%)",
-          filter: "blur(50px)",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-20 -right-16 w-[340px] h-[340px] opacity-60 motion-safe:animate-[drift_14s_ease-in-out_infinite_1.5s]"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(94,234,212,0.10), transparent 60%)",
-          filter: "blur(50px)",
-        }}
-      />
-
       <span
         aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-0 flex items-center justify-center font-[Space_Grotesk,sans-serif] font-bold text-[16vw] text-black/[0.025] tracking-tight"
+        className="pointer-events-none select-none absolute inset-0 flex items-center justify-center font-[Space_Grotesk,sans-serif] font-bold text-[16vw] text-black/[0.02] tracking-tight"
       >
         VORTEX
       </span>
 
-      <span className="inline-flex items-center gap-2 text-[11px] font-[IBM_Plex_Mono,monospace] tracking-wide uppercase text-[#1E7A56] bg-[#1E7A56]/[0.06] border border-[#1E7A56]/20 rounded-md px-3 py-1.5 mb-6 motion-safe:animate-[fadeUp_0.5s_ease-out_both]">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_2.2s_ease-in-out_infinite]" />
+      <span className="inline-flex items-center gap-2 text-[11px] font-[IBM_Plex_Mono,monospace] tracking-wide uppercase text-[#3B8B68] bg-[#3B8B68]/[0.08] border border-[#3B8B68]/20 rounded-md px-3 py-1.5 mb-6 motion-safe:animate-[fadeUp_0.5s_ease-out_both]">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#3B8B68] motion-safe:animate-[blink_2.2s_ease-in-out_infinite]" />
         Ready when you are
       </span>
 
@@ -86,29 +67,29 @@ function EmptyState({ onSuggest }) {
         <VortexBadge />
       </div>
 
-      <h1 className="font-[Space_Grotesk,sans-serif] text-2xl font-semibold mt-6 motion-safe:animate-[fadeUp_0.5s_ease-out_0.1s_both]">
-        What are we building today?
+      <h1 className="text-[26px] font-medium tracking-[-0.02em] text-zinc-900 mt-6 motion-safe:animate-[fadeUp_0.5s_ease-out_0.1s_both]">
+        How can I help you today?
       </h1>
-      <p className="text-black/45 text-sm mt-2 max-w-sm motion-safe:animate-[fadeUp_0.5s_ease-out_0.15s_both]">
-        Describe an outcome — Vortex will handle research, code, and review as
-        needed.
+      <p className="text-zinc-500 text-sm font-normal mt-2 max-w-md motion-safe:animate-[fadeUp_0.5s_ease-out_0.15s_both]">
+        Ask anything or attach a PDF or image — Vortex routes it to the right
+        assistant for chat, search, code, docs, or visuals.
       </p>
 
-      <div className="flex flex-wrap gap-2.5 justify-center mt-8 max-w-lg motion-safe:animate-[fadeUp_0.5s_ease-out_0.2s_both]">
+      <div className="flex flex-wrap gap-2.5 justify-center mt-8 max-w-xl motion-safe:animate-[fadeUp_0.5s_ease-out_0.2s_both]">
         {SUGGESTIONS.map((s) => (
           <button
             key={s}
             onClick={() => onSuggest(s)}
-            className="text-sm text-black/60 rounded-md border border-black/10 bg-white px-4 py-2 transition-all duration-200 hover:border-[#1E7A56]/40 hover:text-black hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(20,21,26,0.06)]"
+            className="text-[13.5px] font-normal text-zinc-600 rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-4 py-2 transition-all duration-200 hover:border-zinc-300 hover:bg-white hover:text-zinc-900 hover:-translate-y-0.5 shadow-2xs"
           >
             {s}
           </button>
         ))}
       </div>
 
-      <div className="absolute bottom-6 inline-flex items-center gap-2 font-[IBM_Plex_Mono,monospace] text-[11px] text-black/30 motion-safe:animate-[fadeUp_0.5s_ease-out_0.25s_both]">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56] motion-safe:animate-[blink_1.8s_ease-in-out_infinite]" />
-        All agents online · core.vortex.ai
+      <div className="absolute bottom-6 inline-flex items-center gap-2 text-xs font-normal text-zinc-400 motion-safe:animate-[fadeUp_0.5s_ease-out_0.25s_both]">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#3B8B68] motion-safe:animate-[blink_1.8s_ease-in-out_infinite]" />
+        All assistants ready · Vortex-Ai
       </div>
     </div>
   );
@@ -125,7 +106,7 @@ const DEFAULT_THINKING_LABELS = [
 
 const LABEL_INTERVAL_MS = 2200;
 
-function useThinkingLabel(active, labels) {
+function useThinkingStep(active, labels) {
   const [index, setIndex] = useState(0);
   const labelsKey = labels.join("|");
 
@@ -136,100 +117,158 @@ function useThinkingLabel(active, labels) {
   useEffect(() => {
     if (!active || labels.length <= 1) return;
     const id = setInterval(() => {
-      setIndex((i) => (i + 1) % labels.length);
+      setIndex((i) => (i + 1 < labels.length ? i + 1 : i));
     }, LABEL_INTERVAL_MS);
     return () => clearInterval(id);
   }, [active, labelsKey, labels.length]);
 
-  return labels[index] ?? labels[0];
+  return { index, label: labels[index] ?? labels[0] };
 }
 
-// A pulsing neon "orb": glowing core circle that dims and brightens like a
-const RING_COUNT = 3;
-const RING_DURATION = 1.8;
-const RING_STAGGER = RING_DURATION / RING_COUNT;
-
-function ThinkingOrb({ color, reducedMotion }) {
+function ThinkingDots({ reducedMotion }) {
   if (reducedMotion) {
-    // Static glowing dot for prefers-reduced-motion — same neon look,
-    // no motion.
     return (
-      <span
-        className="inline-flex w-3 h-3 rounded-full"
-        style={{
-          background: color,
-          boxShadow: `0 0 6px ${color}, 0 0 14px ${color}`,
-        }}
-        aria-hidden="true"
-      />
+      <span className="inline-flex items-center gap-1" aria-hidden="true">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#3B8B68]" />
+        <span className="w-1.5 h-1.5 rounded-full bg-[#3B8B68]/60" />
+        <span className="w-1.5 h-1.5 rounded-full bg-[#3B8B68]/35" />
+      </span>
     );
   }
 
   return (
-    <div
-      className="relative w-6 h-6 flex items-center justify-center shrink-0"
-      aria-hidden="true"
-    >
-      {Array.from({ length: RING_COUNT }).map((_, i) => (
+    <span className="inline-flex items-center gap-1" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
         <motion.span
           key={i}
-          className="absolute rounded-full border-[1.5px]"
-          style={{ borderColor: color, width: "100%", height: "100%" }}
-          initial={{ opacity: 0.55, scale: 0.35 }}
-          animate={{ opacity: [0.55, 0], scale: [0.35, 1.9] }}
+          className="w-1.5 h-1.5 rounded-full bg-[#3B8B68]"
+          animate={{ opacity: [0.3, 1, 0.3], y: [0, -2, 0] }}
           transition={{
-            duration: RING_DURATION,
+            duration: 1.1,
             repeat: Infinity,
-            ease: "easeOut",
-            delay: i * RING_STAGGER,
+            ease: "easeInOut",
+            delay: i * 0.18,
           }}
         />
       ))}
-      <motion.span
-        className="relative z-10 w-3 h-3 rounded-full"
-        style={{
-          background: color,
-          boxShadow: `0 0 6px ${color}, 0 0 14px ${color}`,
-        }}
-        animate={{ opacity: [0.3, 1, 0.3], scale: [0.85, 1.08, 0.85] }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-      />
-    </div>
+    </span>
   );
 }
 
-function TypingIndicator({ agent }) {
+function StepSpinner({ reducedMotion }) {
+  if (reducedMotion) {
+    return (
+      <span className="inline-block h-2 w-2 rounded-full bg-[#3B8B68]" />
+    );
+  }
+  return (
+    <motion.span
+      className="inline-block h-3.5 w-3.5 rounded-full border-[1.5px] border-zinc-300 border-t-[#3B8B68]"
+      animate={{ rotate: 360 }}
+      transition={{ duration: 0.75, repeat: Infinity, ease: "linear" }}
+      aria-hidden="true"
+    />
+  );
+}
+
+function TypingIndicator({ agent, liveSteps = [] }) {
   const reducedMotion = useReducedMotion();
-  const labels =
-    agent.thinkingLabels?.length > 0
-      ? agent.thinkingLabels
-      : DEFAULT_THINKING_LABELS;
-  const label = useThinkingLabel(true, labels);
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setElapsedMs(Date.now() - start);
+    }, 100);
+    return () => clearInterval(timer);
+  }, []);
+
+  const steps =
+    liveSteps.length > 0
+      ? liveSteps
+      : [{ id: "init", label: "Sending request", status: "running" }];
+
+  const doneCount = steps.filter((s) => s.status === "done").length;
+  const progressPct = Math.min(
+    94,
+    Math.max(12, Math.round(((doneCount + 0.45) / Math.max(steps.length, 3)) * 100)),
+  );
 
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+      layout="position"
+      initial={{ opacity: 0, y: 10, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -6, scale: 0.985 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className="flex justify-start"
     >
-      <div className="flex items-center gap-2.5">
-        <ThinkingOrb color={agent.color} reducedMotion={reducedMotion} />
-        <AnimatePresence mode="wait">
-          <motion.span
-            key={label}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className="text-[11px] font-[IBM_Plex_Mono,monospace] font-medium whitespace-nowrap"
-            style={{ color: agent.color }}
-          >
-            {agent.label} · {label}…
-          </motion.span>
-        </AnimatePresence>
+      <div className="relative w-full max-w-md overflow-hidden rounded-2xl rounded-tl-sm border border-zinc-200/80 bg-[#FAFAFA] shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+        {/* Top subtle progress bar */}
+        <div className="h-[2px] w-full bg-zinc-200/60 overflow-hidden">
+          <motion.div
+            className="h-full bg-[#3B8B68]"
+            initial={{ width: "8%" }}
+            animate={{ width: `${progressPct}%` }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </div>
+
+        <div className="px-4 py-3.5 space-y-3">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ThinkingDots reducedMotion={reducedMotion} />
+              <span className="text-[13px] font-medium text-zinc-800">
+                {agent?.label ? `Vortex · ${agent.label}` : "Vortex"}
+              </span>
+            </div>
+            <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+              {(elapsedMs / 1000).toFixed(1)}s
+            </span>
+          </div>
+
+          {/* Step list */}
+          <div className="border-l-2 border-zinc-200/90 pl-3 space-y-2 text-[13px]">
+            <AnimatePresence initial={false}>
+              {steps.map((step) => {
+                const isDone = step.status === "done";
+                return (
+                  <motion.div
+                    key={step.id}
+                    layout="position"
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className={`flex items-center gap-2.5 ${
+                      isDone ? "text-zinc-400" : "text-zinc-800 font-medium"
+                    }`}
+                  >
+                    {isDone ? (
+                      <motion.span
+                        initial={reducedMotion ? false : { scale: 0.6, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 450, damping: 22 }}
+                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#3B8B68]/15 text-[10px] font-semibold text-[#3B8B68]"
+                      >
+                        ✓
+                      </motion.span>
+                    ) : (
+                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
+                        <StepSpinner reducedMotion={reducedMotion} />
+                      </span>
+                    )}
+
+                    <span className="truncate">
+                      {step.label}
+                      {!isDone ? "…" : ""}
+                    </span>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        </div>
       </div>
     </motion.div>
   );
@@ -241,6 +280,7 @@ function MessageList({
   messages,
   thinking,
   activeAgent,
+  liveSteps,
   onSuggest,
   onOpenArtifact,
   scrollRef,
@@ -261,7 +301,11 @@ function MessageList({
             ))}
             <AnimatePresence>
               {thinking && activeAgent && (
-                <TypingIndicator key="typing-indicator" agent={activeAgent} />
+                <TypingIndicator
+                  key="typing-indicator"
+                  agent={activeAgent}
+                  liveSteps={liveSteps}
+                />
               )}
             </AnimatePresence>
           </div>

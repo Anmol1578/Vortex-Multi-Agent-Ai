@@ -397,7 +397,7 @@ function Sidebar() {
           initial={false}
           animate={!isMobile ? { width: collapsed ? 0 : 256 } : undefined}
           transition={SPRING}
-          className={`shrink-0 border-r border-black/[0.07] bg-white/35 backdrop-blur-xl flex flex-col overflow-hidden ${
+          className={`shrink-0 border-r border-black/[0.07] bg-[#F8F8F8] flex flex-col overflow-hidden ${
             isMobile ? "flex-1 min-w-0" : ""
           }`}
         >
@@ -411,7 +411,7 @@ function Sidebar() {
                   <span className="text-[19px] font-semibold tracking-[-0.045em] text-neutral-900">
                     Vortex
                   </span>
-                  <span className="text-[19px] font-semibold tracking-[-0.045em] text-[#1E7A56]">
+                  <span className="text-[19px] font-semibold tracking-[-0.045em] text-[#3B8B68]">
                     AI
                   </span>
                 </div>
@@ -425,7 +425,7 @@ function Sidebar() {
                   <motion.button
                     onClick={handleCreateConversation}
                     whileTap={{ scale: 0.97 }}
-                    className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#14151A] text-white text-[13px] font-medium py-2.5 shadow-sm transition-all duration-200 hover:bg-[#1E7A56] hover:shadow-md"
+                    className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#14151A] text-white text-[13px] font-medium py-2.5 shadow-2xs transition-all duration-200 hover:bg-[#24262E]"
                   >
                     <Icon d={PLUS_D} size={15} strokeWidth={2.5} />
                     <span>New session</span>
@@ -433,9 +433,8 @@ function Sidebar() {
                 </div>
 
                 <div className="px-4 flex-1 overflow-y-auto">
-                  <p className="flex items-center gap-2 text-[11px] font-[IBM_Plex_Mono,monospace] font-semibold uppercase tracking-[0.16em] text-black/40 mb-3 mt-4">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1E7A56]" />
-                    Recent Sessions
+                  <p className="text-xs font-medium text-zinc-400 mb-2.5 mt-4 px-1">
+                    Recents
                   </p>
 
                   <div className="space-y-1">
